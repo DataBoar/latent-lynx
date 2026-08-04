@@ -1,0 +1,17 @@
+# Rust
+/target
+**/*.rs.bk
+
+# Model weights (grandes — enviar via release/bundle, nunca no git)
+*.safetensors
+*.onnx
+*.gguf
+
+# Store vetorial local (gerado)
+*.db
+*.sqlite
+*.sqlite3
+
+# OS / editor
+.DS_Store
+*.swp

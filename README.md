@@ -1,0 +1,34 @@
+# Latent Lynx 🐆
+
+**Camada de vetorização LOCAL do ecossistema das Bestiais Fofas.**
+Lê o `.jsonl` do **Quirky Quati**, gera *embeddings* dos excertos de texto e grava num store vetorial local. **Rust · air-gapped · sem LLM.**
+
+## Por quê
+Fazer **RAG / busca semântica local** sobre o inventário — **sem exportar o repositório inteiro para LLMs externas a cada consulta**. Indexa uma vez, consulta local e manda pra LLM (se for o caso) só a **fatia relevante** — ou nada. Soberania + custo + privacidade.
+
+## Onde entra (filosofia Unix — uma coisa muito bem)
+```
+Artefatos → Quirky Quati (extrai texto → .jsonl, campo `excerpt`) → Latent Lynx (embeddings) → store vetorial local (sqlite-vec)
+```
+O Quati fica **imutável** (só I/O + parsing); o Lynx **escuta** o `.jsonl`. Cada bestial, um domínio inviolável.
+
+## Não é um "brain"
+O Lynx **não gera texto, não é LLM, não é agêntico**. É **retrieval determinístico** (embeddings = ML para busca). Quando você precisa de um agente (brain), você o alimenta com as fatias que o Lynx achou — mais barato e sem exfiltrar o repo. Nem todo mundo precisa de brain; quase todo mundo precisa de retrieval.
+
+## Distinto do ML do Data Boar — missão e output diferentes
+| | Data Boar | Latent Lynx |
+|---|---|---|
+| **Missão** | **classificar** PII/dados sensíveis | **recuperar** por similaridade semântica |
+| **ML** | Random Forest + TF-IDF + DL + sidecar Clojure | embeddings (`all-MiniLM-L6-v2`) |
+| **Output** | **findings** (metadado de localização / evidência) | **vetores** + busca por similaridade |
+
+O Lynx **não** detecta PII; o Boar **não** faz busca semântica. **Zero sobreposição.**
+
+## Stack
+Rust · [`candle`](https://github.com/huggingface/candle) (HF, puro-Rust) · `all-MiniLM-L6-v2` (384-dim) · `sqlite-vec` via `rusqlite` · `serde`/`serde_json`.
+
+## Status
+**Scaffold / design.** Governança primeiro (este README + [`DOUTRINA.md`](DOUTRINA.md) + [`docs/adr/`](docs/adr/)). Código Rust (`cargo new`, `src/main.rs`) a seguir — ver [`docs/adr/ADR-0001`](docs/adr/ADR-0001-language-and-ml-stack.md).
+
+## Origem
+Ideia proposta pela **Gemini** (análise de export RAG do quati) → ground-truth verificado por **Claude Code** (campo `.jsonl` = `excerpt` confirmado no `inv.ps1`; `rust-bert`→`candle` corrigido) → decidido pelo **operador** (HITL). Padrão **A.I.I.D.C.O.B.P.P.**: cada modelo pega um detalhe distinto.
