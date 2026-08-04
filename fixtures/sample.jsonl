@@ -1,0 +1,6 @@
+{"type":"meta","root":"/tmp/lynx_sample_src","includeContent":true}
+{"type":"file","relPath":"a.txt","fullName":"/tmp/lynx_sample_src/a.txt","hash":"0DF9A224EB506FD0CA5C50B6AF5CC5212A4F24F0065D20A9D8DB68E4D25083A1","excerptStatus":"EXCERPT_OK","length":37,"excerpt":"hello lynx sample CPF 000.000.000-00\n","hashAlgorithm":"SHA256"}
+{"type":"file","relPath":"b.md","fullName":"/tmp/lynx_sample_src/b.md","hash":"1DFA7D6FE912CD6B3AC39FEA88CCB3DE818655DB1F6AB6FCD6EE2A1B028B1D66","excerptStatus":"EXCERPT_OK","length":29,"excerpt":"second file about embeddings\n","hashAlgorithm":"SHA256"}
+{"type":"file","relPath":"bad.txt","excerptStatus":"EXCERPT_FAILED","excerpt":"should be skipped"}
+{not valid json}
+{"type":"file","relPath":"empty.txt","excerptStatus":"EXCERPT_OK","excerpt":""}
