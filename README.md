@@ -28,7 +28,13 @@ O Lynx **não** detecta PII; o Boar **não** faz busca semântica. **Zero sobrep
 Rust · [`candle`](https://github.com/huggingface/candle) (HF, puro-Rust) · `all-MiniLM-L6-v2` (384-dim) · `sqlite-vec` via `rusqlite` · `serde`/`serde_json`.
 
 ## Status
-**Scaffold / design.** Governança primeiro (este README + [`DOUTRINA.md`](DOUTRINA.md) + [`docs/adr/`](docs/adr/)). Código Rust (`cargo new`, `src/main.rs`) a seguir — ver [`docs/adr/ADR-0001`](docs/adr/ADR-0001-language-and-ml-stack.md).
+**Scaffold Rust.** `cargo init` + `src/{main,quati,embed,store}.rs` — JSONL (`excerpt` + `excerptStatus=EXCERPT_OK`) → mock/candle embeddings → `sqlite-vec`. Ver [`DOUTRINA.md`](DOUTRINA.md) + [`docs/adr/ADR-0001`](docs/adr/ADR-0001-language-and-ml-stack.md).
+
+```bash
+cargo test
+cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx.db
+# pipe:  cat fixtures/sample.jsonl | cargo run -- --db /tmp/lynx.db
+```
 
 ## Origem
 Ideia proposta pela **Gemini** (análise de export RAG do quati) → ground-truth verificado por **Claude Code** (campo `.jsonl` = `excerpt` confirmado no `inv.ps1`; `rust-bert`→`candle` corrigido) → decidido pelo **operador** (HITL). Padrão **A.I.I.D.C.O.B.P.P.**: cada modelo pega um detalhe distinto.

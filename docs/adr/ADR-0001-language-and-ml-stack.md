@@ -1,7 +1,8 @@
 # ADR-0001 — Linguagem e stack de ML
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Data:** 2026-08-04
+- **Accepted:** 2026-08-04 (scaffold `feat/rust-scaffold` — `cargo init`, não `cargo new`)
 
 ## Contexto
 Escolher linguagem + stack respeitando: **air-gapped**, **zero-python**, **sem bloat**, binário auto-contido, e **distinto do ML do Boar** (retrieval ≠ classificação).
@@ -17,7 +18,7 @@ Escolher linguagem + stack respeitando: **air-gapped**, **zero-python**, **sem b
 
 ## Consequências
 - Binário auto-contido, air-gapped, fail-graceful (sem panic em `.jsonl` malformado).
-- Implementação (`cargo new latent-lynx`, `src/main.rs`) a seguir — **via Cursor** (prompt de scaffolding esboçado pela Gemini, corrigido por Claude Code).
+- Scaffold: **`cargo init`** no repo existente (não `cargo new` — dir não vazio). Aceita só linhas Quati com `excerptStatus == EXCERPT_OK` e `excerpt` não vazio. Embeddings reais atrás da feature Cargo `candle` + `--model-dir` (sem download silencioso); default = mock determinístico.
 
 ## Alternativas descartadas
 - **Python** (pip/torch/transformers) — bloat, viola zero-python.
