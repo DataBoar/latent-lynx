@@ -1,0 +1,7 @@
+# CODEOWNERS — Latent Lynx (org hardening rollout)
+* @FabioLeitao
+/src/                      @FabioLeitao
+/models/                   @FabioLeitao
+/fixtures/                 @FabioLeitao
+/docs/                     @FabioLeitao
+/Cargo.toml                @FabioLeitao
