@@ -36,5 +36,19 @@ cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx.db
 # pipe:  cat fixtures/sample.jsonl | cargo run -- --db /tmp/lynx.db
 ```
 
+## Gate local
+
+`scripts/check-all.sh` é o gate de segurança **local** (lint + testes + secrets + SAST + deps). Roda na máquina, **sem** CI/runner — [PR #7](https://github.com/DataBoar/latent-lynx/pull/7).
+
+```sh
+scripts/check-all.sh                  # tudo
+scripts/check-all.sh --skip-security  # só o tier da linguagem
+scripts/check-all.sh --security-only  # só o tier de segurança
+```
+
+`--skip-security` e `--security-only` são mutuamente exclusivos.
+
+Contrato de saída: **exit 0** = tudo verificado, sem falha · **exit 1** = achou problema real · **exit 2** = ferramenta ausente, cobertura incompleta (**não** é aprovação).
+
 ## Origem
 Ideia proposta pela **Gemini** (análise de export RAG do quati) → ground-truth verificado por **Claude Code** (campo `.jsonl` = `excerpt` confirmado no `inv.ps1`; `rust-bert`→`candle` corrigido) → decidido pelo **operador** (HITL). Padrão **A.I.I.D.C.O.B.P.P.**: cada modelo pega um detalhe distinto.
