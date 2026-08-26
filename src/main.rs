@@ -45,14 +45,9 @@ fn excerpt_hash(excerpt: &str) -> String {
 
 fn run() -> Result<(usize, usize), String> {
     let cli = Cli::parse();
-    let embedder: Box<dyn Embedder> =
-        make_embedder(&cli.embedder, cli.model_dir.as_deref())?;
+    let embedder: Box<dyn Embedder> = make_embedder(&cli.embedder, cli.model_dir.as_deref())?;
 
-    eprintln!(
-        "lynx: embedder={} db={}",
-        embedder.name(),
-        cli.db.display()
-    );
+    eprintln!("lynx: embedder={} db={}", embedder.name(), cli.db.display());
 
     let conn = store::open(&cli.db)?;
 
@@ -96,13 +91,7 @@ fn process_one(
 ) -> Result<(), String> {
     let vector = embedder.embed(&rec.excerpt)?;
     let hash = excerpt_hash(&rec.excerpt);
-    store::upsert(
-        conn,
-        &rec.path,
-        &hash,
-        rec.source_hash.as_deref(),
-        &vector,
-    )
+    store::upsert(conn, &rec.path, &hash, rec.source_hash.as_deref(), &vector)
 }
 
 fn main() -> ExitCode {
