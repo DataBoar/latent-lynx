@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# check-all.sh — gate LOCAL pre-PR do latent-lynx.
+#
+# Quarta porta do rollout (robin#53, sdk#39, stoat#24). Mesmo contrato de saida:
+#   0 tudo verificado · 1 alguma falhou · 2 nada falhou MAS faltou ferramenta
+#
+# Proprio DESTE repo: crate unico na raiz, SEM workspace e SEM deny.toml -- o
+# `cargo deny` so roda se o deny.toml existir, senao seria falha por ausencia de
+# config, nao por problema real. E este repo NAO TEM workflow nenhum: o gate
+# local e a UNICA verificacao automatica que ele passa a ter.
+#
+# Por que existe (2026-08-26): GHAS desligado nos privados; CodeQL nao
+# substitui localmente (licenca free exclui codebase nao-open-source); Semgrep
+# pode (LGPL-2.1). Roda sem runner e sem cota.
+#
+# Uso: scripts/check-all.sh [--skip-security | --security-only]
+set -uo pipefail
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$REPO_ROOT"
+SKIP_SEC=0; SEC_ONLY=0
+for a in "$@"; do case "$a" in
+  --skip-security) SKIP_SEC=1 ;; --security-only) SEC_ONLY=1 ;;
+  -h|--help) sed -n '1,16p' "$0"; exit 0 ;;
+esac; done
+if [ "$SKIP_SEC" -eq 1 ] && [ "$SEC_ONLY" -eq 1 ]; then
+  echo "check-all: --skip-security e --security-only sao mutuamente exclusivos." >&2
+  echo "           Juntos nao sobra etapa nenhuma para rodar." >&2; exit 1
+fi
+FALHAS=(); AUSENTES=()
+_run() {
+  local nome="$1"; shift
+  local out; out="$(mktemp)" || { echo "check-all: mktemp falhou" >&2; exit 1; }
+  printf '\033[36m--- %s\033[0m\n' "$nome" >&2
+  if "$@" >"$out" 2>&1; then printf '\033[32m    %s: OK\033[0m\n' "$nome" >&2
+  else printf '\033[31m    %s: FALHOU\033[0m\n' "$nome" >&2
+       tail -25 "$out" | sed 's/^/      /' >&2; FALHAS+=("$nome"); fi
+  rm -f "$out"
+}
+_need() { command -v "$1" >/dev/null 2>&1 && return 0
+  printf '\033[33m    %s: AUSENTE — nao verificado (isto NAO e aprovacao)\033[0m\n' "$1" >&2
+  AUSENTES+=("$1"); return 1; }
+
+if [ "$SEC_ONLY" -eq 0 ]; then
+  echo "=== check-all: tier Rust ===" >&2
+  _run "cargo fmt --check" cargo fmt --all -- --check
+  _run "cargo check"       cargo check --all-targets --locked
+  _run "cargo test"        cargo test --all-targets --locked
+  _run "cargo clippy"      cargo clippy --all-targets --locked -- -D warnings
+  _need cargo-audit && _run "cargo audit" cargo audit
+  if [ -f deny.toml ]; then
+    _need cargo-deny && _run "cargo deny" cargo deny check advisories bans licenses sources
+  else
+    printf '\033[33m    cargo deny: sem deny.toml — nao verificado (isto NAO e aprovacao)\033[0m\n' >&2
+    AUSENTES+=("deny.toml")
+  fi
+fi
+
+if [ "$SKIP_SEC" -eq 0 ]; then
+  echo "=== check-all: tier de seguranca ===" >&2
+  _need gitleaks && _run "gitleaks" gitleaks detect --source . --no-banner --redact --log-opts=--all --log-level error
+  # Sem .github/workflows/ nao ha o que o zizmor analise -- pular aqui NAO e
+  # lacuna de cobertura, e ausencia do alvo.
+  if [ -d .github/workflows ]; then
+    _need zizmor && _run "zizmor" zizmor .github/workflows/ --persona=regular --min-severity=high
+  fi
+  _need semgrep && _run "semgrep" semgrep scan --config=p/rust --config=p/secrets \
+                       --exclude=target --exclude=models --metrics=off --error --quiet .
+fi
+echo >&2; echo "========================================" >&2
+[ ${#AUSENTES[@]} -gt 0 ] && { printf '\033[33mFERRAMENTAS AUSENTES (%d): %s\033[0m\n' "${#AUSENTES[@]}" "${AUSENTES[*]}" >&2
+  echo "  Nao rodaram. O gate NAO cobriu o que elas cobririam." >&2; }
+if [ ${#FALHAS[@]} -gt 0 ]; then
+  printf '\033[31mcheck-all: FALHOU em %d etapa(s): %s\033[0m\n' "${#FALHAS[@]}" "${FALHAS[*]}" >&2; exit 1; fi
+[ ${#AUSENTES[@]} -gt 0 ] && { printf '\033[33mcheck-all: sem falhas, mas COBERTURA INCOMPLETA.\033[0m\n' >&2; exit 2; }
+printf '\033[32mcheck-all: OK — tudo verificado, nada falhou.\033[0m\n' >&2; exit 0

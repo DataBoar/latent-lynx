@@ -29,7 +29,7 @@ pub fn mock_vector(text: &str) -> Vec<f32> {
     let mut seed = Sha256::digest(text.as_bytes()).to_vec();
     while out.len() < EMBEDDING_DIM {
         let digest = Sha256::digest(&seed);
-        for chunk in digest.chunks_exact(4) {
+        for chunk in digest.as_chunks::<4>().0 {
             if out.len() >= EMBEDDING_DIM {
                 break;
             }

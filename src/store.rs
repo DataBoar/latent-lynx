@@ -6,10 +6,26 @@ use std::path::Path;
 
 /// Abre (ou cria) o DB e garante schema + extensão sqlite-vec.
 pub fn open(path: &Path) -> Result<Connection, String> {
-    // Load sqlite-vec before opening connections that need vec0.
+    // Load sqlite-vec before opening connections that need vec0. The `unsafe` here is
+    // necessary, not incidental (issue #6): registering a SQLite extension callback is
+    // inherently an FFI function-pointer cast, there is no safe alternative API. See
+    // issue #6 for the HITL review that accepted this.
+    // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
     unsafe {
-        rusqlite::ffi::sqlite3_auto_extension(Some(std::mem::transmute(
-            sqlite_vec::sqlite3_vec_init as *const (),
+        // sqlite_vec::sqlite3_vec_init is declared by the sqlite-vec crate itself as a bare
+        // `fn()`, but the real C symbol matches the sqlite3 auto-extension entry-point ABI
+        // (db, err-message-out, api-routines) -> status. Annotate the transmute explicitly
+        // (clippy::missing_transmute_annotations) so a signature drift on either side is a
+        // compile error instead of a silent miscast that only breaks at runtime.
+        rusqlite::ffi::sqlite3_auto_extension(Some(std::mem::transmute::<
+            *const (),
+            unsafe extern "C" fn(
+                *mut rusqlite::ffi::sqlite3,
+                *mut *mut std::os::raw::c_char,
+                *const rusqlite::ffi::sqlite3_api_routines,
+            ) -> std::os::raw::c_int,
+        >(
+            sqlite_vec::sqlite3_vec_init as *const ()
         )));
     }
 
