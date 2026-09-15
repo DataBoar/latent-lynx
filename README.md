@@ -34,6 +34,10 @@ Rust · [`candle`](https://github.com/huggingface/candle) (HF, puro-Rust) · `al
 cargo test
 cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx.db
 # pipe:  cat fixtures/sample.jsonl | cargo run -- --db /tmp/lynx.db
+
+# KNN query (JSON no stdout — consumidores via subprocess, ex. keen-platypus#151):
+cargo run -- --db /tmp/lynx.db --query "hello lynx sample" --top-k 3
+# → [{"path":"a.txt","distance":15.698...}, ...]
 ```
 
 ## Gate local

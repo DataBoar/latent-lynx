@@ -9,9 +9,10 @@ mod store;
 use clap::Parser;
 use embed::{make_embedder, Embedder};
 use quati::iter_jsonl;
+use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::io::{self, BufReader};
+use std::io::{self, BufReader, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -21,7 +22,7 @@ use std::process::ExitCode;
     about = "Local air-gapped embeddings from Quati JSONL (excerpt) into sqlite-vec"
 )]
 struct Cli {
-    /// Input `.jsonl` (omit = stdin).
+    /// Input `.jsonl` (omit = stdin). Ignored when `--query` is set.
     #[arg(short, long)]
     input: Option<PathBuf>,
 
@@ -36,6 +37,20 @@ struct Cli {
     /// Local directory with MiniLM safetensors (air-gap; never downloaded at runtime).
     #[arg(long)]
     model_dir: Option<PathBuf>,
+
+    /// Query text for KNN search (skips indexing; prints JSON hits on stdout).
+    #[arg(long)]
+    query: Option<String>,
+
+    /// Top-K neighbors when `--query` is set.
+    #[arg(long, default_value_t = 5)]
+    top_k: usize,
+}
+
+#[derive(Debug, Serialize)]
+struct QueryHit {
+    path: String,
+    distance: f64,
 }
 
 fn excerpt_hash(excerpt: &str) -> String {
@@ -43,8 +58,46 @@ fn excerpt_hash(excerpt: &str) -> String {
     hex::encode(digest)
 }
 
-fn run() -> Result<(usize, usize), String> {
-    let cli = Cli::parse();
+fn run_query(cli: &Cli) -> Result<(), String> {
+    let text = cli
+        .query
+        .as_ref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "--query must be non-empty".to_string())?;
+
+    if cli.input.is_some() {
+        eprintln!("lynx: --input ignored in query mode");
+    }
+
+    let embedder: Box<dyn Embedder> = make_embedder(&cli.embedder, cli.model_dir.as_deref())?;
+    eprintln!(
+        "lynx: query mode embedder={} db={} top_k={}",
+        embedder.name(),
+        cli.db.display(),
+        cli.top_k
+    );
+
+    let conn = store::open(&cli.db)?;
+    let vector = embedder.embed(text)?;
+    let hits = store::query(&conn, &vector, cli.top_k)?;
+
+    let json_hits: Vec<QueryHit> = hits
+        .into_iter()
+        .map(|(path, distance)| QueryHit { path, distance })
+        .collect();
+
+    let stdout = io::stdout();
+    serde_json::to_writer(stdout.lock(), &json_hits)
+        .map_err(|e| format!("write query json: {e}"))?;
+    stdout
+        .lock()
+        .write_all(b"\n")
+        .map_err(|e| format!("write newline: {e}"))?;
+    Ok(())
+}
+
+fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
     let embedder: Box<dyn Embedder> = make_embedder(&cli.embedder, cli.model_dir.as_deref())?;
 
     eprintln!("lynx: embedder={} db={}", embedder.name(), cli.db.display());
@@ -95,21 +148,31 @@ fn process_one(
 }
 
 fn main() -> ExitCode {
-    match run() {
-        Ok((accepted, stored)) => {
-            if accepted == 0 {
-                // Nothing usable — still not a panic; non-zero helps pipelines notice empty feed.
-                eprintln!("lynx: no accepted records (check excerptStatus=EXCERPT_OK)");
-                ExitCode::from(2)
-            } else if stored == 0 {
-                ExitCode::from(3)
-            } else {
-                ExitCode::SUCCESS
+    let cli = Cli::parse();
+    if cli.query.is_some() {
+        match run_query(&cli) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("lynx: fatal: {e}");
+                ExitCode::FAILURE
             }
         }
-        Err(e) => {
-            eprintln!("lynx: fatal: {e}");
-            ExitCode::FAILURE
+    } else {
+        match run_index(&cli) {
+            Ok((accepted, stored)) => {
+                if accepted == 0 {
+                    eprintln!("lynx: no accepted records (check excerptStatus=EXCERPT_OK)");
+                    ExitCode::from(2)
+                } else if stored == 0 {
+                    ExitCode::from(3)
+                } else {
+                    ExitCode::SUCCESS
+                }
+            }
+            Err(e) => {
+                eprintln!("lynx: fatal: {e}");
+                ExitCode::FAILURE
+            }
         }
     }
 }
