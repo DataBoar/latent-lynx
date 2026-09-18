@@ -6,8 +6,8 @@
 #
 # Proprio DESTE repo: crate unico na raiz, SEM workspace e SEM deny.toml -- o
 # `cargo deny` so roda se o deny.toml existir, senao seria falha por ausencia de
-# config, nao por problema real. E este repo NAO TEM workflow nenhum: o gate
-# local e a UNICA verificacao automatica que ele passa a ter.
+# config, nao por problema real. CI remoto: `.github/workflows/ci.yml` (cargo)
+# e `osv-scanner.yml`. Este script e o SSOT local (issue #15).
 #
 # Por que existe (2026-08-26): GHAS desligado nos privados; CodeQL nao
 # substitui localmente (licenca free exclui codebase nao-open-source); Semgrep
@@ -57,11 +57,10 @@ fi
 if [ "$SKIP_SEC" -eq 0 ]; then
   echo "=== check-all: tier de seguranca ===" >&2
   _need gitleaks && _run "gitleaks" gitleaks detect --source . --no-banner --redact --log-opts=--all --log-level error
-  # --allow-no-lockfiles: no osv-scanner lockfile here -- honest zero, not a
-  # failure. Without it osv-scanner exits 128 ("No package sources found").
+  # --allow-no-lockfiles: if Cargo.lock is missing, an empty scan is an honest
+  # zero (exit 0), not exit 128. When the lockfile is present, osv-scanner still
+  # reports real advisories (see issue #14).
   _need osv-scanner && _run "osv-scanner" osv-scanner scan source -r . --allow-no-lockfiles
-  # Sem .github/workflows/ nao ha o que o zizmor analise -- pular aqui NAO e
-  # lacuna de cobertura, e ausencia do alvo.
   if [ -d .github/workflows ]; then
     _need zizmor && _run "zizmor" zizmor .github/workflows/ --persona=regular --min-severity=high
   fi

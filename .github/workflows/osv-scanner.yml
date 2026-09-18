@@ -32,7 +32,6 @@ jobs:
           chmod +x ./osv-scanner
 
       - name: Scan dependency manifests
-        # --allow-no-lockfiles: no osv-scanner lockfile in this repo, so a
-        # scan has zero package sources -- an honest zero, not a failure.
-        # Without this flag osv-scanner exits 128 ("No package sources found").
+        # --allow-no-lockfiles: missing Cargo.lock is an honest zero (not
+        # exit 128). Present lockfile still reports real advisories.
         run: ./osv-scanner scan source -r . --allow-no-lockfiles

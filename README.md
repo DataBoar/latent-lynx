@@ -42,7 +42,7 @@ cargo run -- --db /tmp/lynx.db --query "hello lynx sample" --top-k 3
 
 ## Gate local
 
-`scripts/check-all.sh` é o gate de segurança **local** (lint + testes + secrets + SAST + deps). Roda na máquina, **sem** CI/runner — [PR #7](https://github.com/DataBoar/latent-lynx/pull/7).
+`scripts/check-all.sh` é o gate **local** (lint + testes + secrets + SAST + deps). CI remoto espelha o tier Rust em [`.github/workflows/ci.yml`](.github/workflows/ci.yml) e o scan de deps em [`.github/workflows/osv-scanner.yml`](.github/workflows/osv-scanner.yml) (issues #13 / #15).
 
 ```sh
 scripts/check-all.sh                  # tudo

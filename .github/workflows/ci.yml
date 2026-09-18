@@ -1,0 +1,53 @@
+# CI: cargo fmt / check / test / clippy (latent-lynx#15).
+#
+# osv-scanner is a separate workflow (.github/workflows/osv-scanner.yml) —
+# do not duplicate here. No deny.toml in this crate, so cargo-deny is not
+# installed (local check-all.sh already skips it when the file is absent).
+#
+# Third-party Actions pinned to full commit SHAs (tag in comment).
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  rust:
+    name: cargo check / test / clippy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain (stable) with clippy and rustfmt
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustup component add clippy rustfmt
+          rustc --version
+          cargo --version
+
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
+
+      - name: cargo check
+        run: cargo check --all-targets --locked
+
+      - name: cargo test
+        run: cargo test --all-targets --locked
+
+      - name: cargo clippy (deny warnings)
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.22.2 --locked --force
+
+      - name: cargo audit (RUSTSEC)
+        run: cargo audit
