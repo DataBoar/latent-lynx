@@ -57,7 +57,9 @@ fi
 if [ "$SKIP_SEC" -eq 0 ]; then
   echo "=== check-all: tier de seguranca ===" >&2
   _need gitleaks && _run "gitleaks" gitleaks detect --source . --no-banner --redact --log-opts=--all --log-level error
-  _need osv-scanner && _run "osv-scanner" osv-scanner scan source -r .
+  # --allow-no-lockfiles: no osv-scanner lockfile here -- honest zero, not a
+  # failure. Without it osv-scanner exits 128 ("No package sources found").
+  _need osv-scanner && _run "osv-scanner" osv-scanner scan source -r . --allow-no-lockfiles
   # Sem .github/workflows/ nao ha o que o zizmor analise -- pular aqui NAO e
   # lacuna de cobertura, e ausencia do alvo.
   if [ -d .github/workflows ]; then
