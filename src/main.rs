@@ -8,7 +8,7 @@ mod store;
 
 use clap::Parser;
 use embed::{make_embedder, Embedder};
-use quati::iter_jsonl;
+use quati::iter_jsonl_limited;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs::File;
@@ -45,6 +45,10 @@ struct Cli {
     /// Top-K neighbors when `--query` is set.
     #[arg(long, default_value_t = 5)]
     top_k: usize,
+
+    /// Max bytes per JSONL record (CWE-400). Default 8 MiB.
+    #[arg(long, default_value_t = quati::MAX_RECORD_BYTES)]
+    max_record_bytes: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -112,7 +116,7 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
         Some(path) => {
             let f = File::open(path).map_err(|e| format!("open input {}: {e}", path.display()))?;
             let reader = BufReader::new(f);
-            for rec in iter_jsonl(reader, stderr.lock()) {
+            for rec in iter_jsonl_limited(reader, stderr.lock(), cli.max_record_bytes) {
                 accepted += 1;
                 match process_one(&conn, embedder.as_ref(), &rec) {
                     Ok(()) => embedded_ok += 1,
@@ -123,7 +127,7 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
         None => {
             let stdin = io::stdin();
             let reader = BufReader::new(stdin.lock());
-            for rec in iter_jsonl(reader, stderr.lock()) {
+            for rec in iter_jsonl_limited(reader, stderr.lock(), cli.max_record_bytes) {
                 accepted += 1;
                 match process_one(&conn, embedder.as_ref(), &rec) {
                     Ok(()) => embedded_ok += 1,
