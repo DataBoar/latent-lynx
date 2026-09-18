@@ -29,3 +29,9 @@ tokenizers = { version = "0.22", optional = true, default-features = false, feat
 
 [dev-dependencies]
 tempfile = "3"
+
+[lints.clippy]
+# Issue #6: FFI sqlite-vec registration must keep explicit transmute types
+# (already annotated in src/store.rs). Deny so a silent untyped transmute
+# cannot land again. chunks_exact→as_chunks is already applied in embed.rs.
+missing_transmute_annotations = "deny"
