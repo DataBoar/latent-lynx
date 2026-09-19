@@ -1,0 +1,31 @@
+---
+description: Local check-all gate MUST pass before any git push / PR
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# check-all gate (unconditional)
+
+Adapted from the data-boar `check-all-gate` posture for **this** crate. The gate is
+`./scripts/check-all.sh` (not `check-all.ps1`).
+
+**MUST:** `./scripts/check-all.sh` MUST exit **0** in the same session before **any**
+`git push`, `gh pr create`, or PR update that publishes to GitHub.
+
+Tiers the script runs:
+
+- **Rust:** `cargo fmt --check`, `cargo check --locked`, `cargo test --locked`,
+  `cargo clippy --locked -- -D warnings`, optional `cargo audit`. `cargo deny` only if
+  `deny.toml` exists.
+- **Security:** `gitleaks`, `osv-scanner` (honors `osv-scanner.toml`), `zizmor` when
+  `.github/workflows/` exists, `semgrep` (`p/rust` + `p/secrets`).
+
+Exit codes: **0** verified green · **1** real failure (fix, do not skip) · **2** tool
+missing (incomplete coverage, never "approved").
+
+`./scripts/check-all.sh --skip-security` is local iteration only — never pre-push proof.
+
+CI (`.github/workflows/ci.yml`) mirrors the Rust tier; it does **not** replace the
+local script as the publish gate.
+
+Precedent/origin: data-boar `check-all-gate.mdc`; local twin: `homing-robin` (Rust).

@@ -1,0 +1,18 @@
+# Recorded exception: RUSTSEC-2024-0436 (`paste` unmaintained)
+#
+# This is an *informational* advisory (no CVE, empty CVSS, no patched paste
+# release). `cargo audit` already reports it as an allowed warning. osv-scanner
+# treats the same ID as a failing finding, which would keep CI red forever
+# without a recorded exception.
+#
+# We bumped optional candle 0.8 → 0.11 and tokenizers 0.21 → 0.22; `paste`
+# remains compile-time-only via gemm/pulp/tokenizers. Dropping the `candle`
+# feature would hide the crate from the default graph but not from Cargo.lock
+# while the feature still exists (ADR-0001).
+#
+# This ignore is the operator decision for issue #14 — not a silent skip.
+# Revisit when upstream gemm/tokenizers drop `paste` entirely.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0436"
+reason = "Informational unmaintained advisory (no CVE, no fix). Transitive compile-time dep via gemm/tokenizers; cargo audit already allows the warning. See docs/ops/RUSTSEC-2024-0436.md"

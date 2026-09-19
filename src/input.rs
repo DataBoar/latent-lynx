@@ -1,0 +1,295 @@
+//! Source-agnostic JSONL ingest (issue #2) with per-record size cap (issue #9).
+//!
+//! Core contract: `{ excerpt, id|path }` plus optional `source_hash`.
+//! Quati (`type` / `excerptStatus`) is an optional adapter in `crate::quati`.
+
+use crate::quati::{evaluate_line, QuatiFileLine};
+use serde::Deserialize;
+use std::io::{BufRead, Write};
+
+/// Canonical embedding width (all-MiniLM-L6-v2).
+pub const EMBEDDING_DIM: usize = 384;
+
+/// Per-record JSONL cap (CWE-400). Default 8 MiB; override via `--max-record-bytes`.
+pub const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
+
+/// Record accepted for embedding + store.
+#[derive(Debug, Clone)]
+pub struct AcceptedRecord {
+    pub path: String,
+    pub excerpt: String,
+    pub source_hash: Option<String>,
+}
+
+/// Outcome of one JSON object.
+#[derive(Debug)]
+pub enum LineOutcome {
+    Accepted(AcceptedRecord),
+    Skipped { reason: &'static str },
+}
+
+#[derive(Debug, Deserialize)]
+struct AgnosticLine {
+    #[serde(default)]
+    path: Option<String>,
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    excerpt: Option<String>,
+    #[serde(default)]
+    source_hash: Option<String>,
+}
+
+fn looks_like_quati(v: &serde_json::Value) -> bool {
+    let Some(obj) = v.as_object() else {
+        return false;
+    };
+    if obj.contains_key("excerptStatus") {
+        return true;
+    }
+    matches!(
+        obj.get("type").and_then(|t| t.as_str()),
+        Some("file" | "meta")
+    )
+}
+
+fn evaluate_agnostic(line: AgnosticLine) -> LineOutcome {
+    let excerpt = match line.excerpt {
+        Some(ref e) if !e.is_empty() => e.clone(),
+        _ => {
+            return LineOutcome::Skipped {
+                reason: "empty or missing excerpt",
+            };
+        }
+    };
+    let path = line
+        .path
+        .filter(|p| !p.is_empty())
+        .or_else(|| line.id.filter(|p| !p.is_empty()));
+    let Some(path) = path else {
+        return LineOutcome::Skipped {
+            reason: "missing path/id",
+        };
+    };
+    LineOutcome::Accepted(AcceptedRecord {
+        path,
+        excerpt,
+        source_hash: line.source_hash,
+    })
+}
+
+fn evaluate_json_line(trimmed: &str) -> Result<LineOutcome, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(trimmed).map_err(|e| format!("malformed json: {e}"))?;
+    if looks_like_quati(&value) {
+        let parsed: QuatiFileLine =
+            serde_json::from_value(value).map_err(|e| format!("malformed json: {e}"))?;
+        return Ok(evaluate_line(parsed));
+    }
+    let parsed: AgnosticLine =
+        serde_json::from_value(value).map_err(|e| format!("malformed json: {e}"))?;
+    Ok(evaluate_agnostic(parsed))
+}
+
+/// JSONL with default [`MAX_RECORD_BYTES`].
+#[allow(dead_code)] // used from `#[cfg(test)]` and as the public default helper
+pub fn iter_jsonl<R: BufRead, E: Write>(reader: R, err: E) -> impl Iterator<Item = AcceptedRecord> {
+    iter_jsonl_limited(reader, err, MAX_RECORD_BYTES)
+}
+
+/// Same as [`iter_jsonl`] with a configurable cap.
+pub fn iter_jsonl_limited<R: BufRead, E: Write>(
+    reader: R,
+    err: E,
+    max_record_bytes: usize,
+) -> impl Iterator<Item = AcceptedRecord> {
+    JsonlIter {
+        reader,
+        err,
+        buf: Vec::new(),
+        max_record_bytes: max_record_bytes.max(1),
+    }
+}
+
+struct JsonlIter<R, E> {
+    reader: R,
+    err: E,
+    buf: Vec<u8>,
+    max_record_bytes: usize,
+}
+
+enum RecordRead {
+    Eof,
+    Line,
+    TooLarge { observed: usize },
+}
+
+fn discard_until_newline<R: BufRead>(reader: &mut R) -> std::io::Result<()> {
+    loop {
+        let avail = reader.fill_buf()?;
+        if avail.is_empty() {
+            return Ok(());
+        }
+        if let Some(i) = avail.iter().position(|&b| b == b'\n') {
+            reader.consume(i + 1);
+            return Ok(());
+        }
+        let n = avail.len();
+        reader.consume(n);
+    }
+}
+
+fn read_capped_record<R: BufRead>(
+    reader: &mut R,
+    buf: &mut Vec<u8>,
+    max_bytes: usize,
+) -> std::io::Result<RecordRead> {
+    buf.clear();
+    loop {
+        let avail = reader.fill_buf()?;
+        if avail.is_empty() {
+            if buf.is_empty() {
+                return Ok(RecordRead::Eof);
+            }
+            return Ok(RecordRead::Line);
+        }
+        if let Some(i) = avail.iter().position(|&b| b == b'\n') {
+            let chunk = i + 1;
+            if buf.len().saturating_add(chunk) > max_bytes {
+                let observed = buf.len() + chunk;
+                reader.consume(chunk);
+                buf.clear();
+                return Ok(RecordRead::TooLarge { observed });
+            }
+            buf.extend_from_slice(&avail[..chunk]);
+            reader.consume(chunk);
+            return Ok(RecordRead::Line);
+        }
+        if buf.len().saturating_add(avail.len()) > max_bytes {
+            let observed = buf.len() + avail.len();
+            let n = avail.len();
+            reader.consume(n);
+            discard_until_newline(reader)?;
+            buf.clear();
+            return Ok(RecordRead::TooLarge { observed });
+        }
+        let n = avail.len();
+        buf.extend_from_slice(avail);
+        reader.consume(n);
+    }
+}
+
+impl<R: BufRead, E: Write> Iterator for JsonlIter<R, E> {
+    type Item = AcceptedRecord;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        loop {
+            match read_capped_record(&mut self.reader, &mut self.buf, self.max_record_bytes) {
+                Ok(RecordRead::Eof) => return None,
+                Err(e) => {
+                    let _ = writeln!(self.err, "lynx: skip (io): {e}");
+                    return None;
+                }
+                Ok(RecordRead::TooLarge { observed }) => {
+                    let _ = writeln!(
+                        self.err,
+                        "lynx: skip (record too large: {observed} bytes > {})",
+                        self.max_record_bytes
+                    );
+                    continue;
+                }
+                Ok(RecordRead::Line) => {
+                    let line = match std::str::from_utf8(&self.buf) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            let _ = writeln!(self.err, "lynx: skip (utf8): {e}");
+                            continue;
+                        }
+                    };
+                    let trimmed = line.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    match evaluate_json_line(trimmed) {
+                        Ok(LineOutcome::Accepted(rec)) => return Some(rec),
+                        Ok(LineOutcome::Skipped { reason }) => {
+                            let _ = writeln!(self.err, "lynx: skip ({reason})");
+                            continue;
+                        }
+                        Err(e) => {
+                            let _ = writeln!(self.err, "lynx: skip ({e})");
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_agnostic_path_excerpt() {
+        let input = "{\"path\":\"x\",\"excerpt\":\"hello\"}\n";
+        let recs: Vec<_> = iter_jsonl(input.as_bytes(), std::io::sink()).collect();
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].path, "x");
+        assert_eq!(recs[0].excerpt, "hello");
+    }
+
+    #[test]
+    fn accepts_agnostic_id_alias() {
+        let input = "{\"id\":\"doc-1\",\"excerpt\":\"z\"}\n";
+        let recs: Vec<_> = iter_jsonl(input.as_bytes(), std::io::sink()).collect();
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].path, "doc-1");
+    }
+
+    #[test]
+    fn quati_adapter_still_requires_excerpt_ok() {
+        let input =
+            "{\"type\":\"file\",\"relPath\":\"x\",\"excerpt\":\"y\",\"excerptStatus\":\"\"}\n";
+        let mut err = Vec::new();
+        let recs: Vec<_> = iter_jsonl(input.as_bytes(), &mut err).collect();
+        assert!(recs.is_empty());
+        assert!(String::from_utf8_lossy(&err).contains("excerptStatus"));
+    }
+
+    #[test]
+    fn malformed_json_does_not_panic() {
+        let input = "{not json}\n{\"path\":\"x\",\"excerpt\":\"y\"}\n";
+        let mut err = Vec::new();
+        let recs: Vec<_> = iter_jsonl(input.as_bytes(), &mut err).collect();
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].path, "x");
+        assert!(String::from_utf8_lossy(&err).contains("malformed"));
+    }
+
+    #[test]
+    fn oversized_record_is_skipped_without_aborting_later_rows() {
+        let max = 80usize;
+        let huge = "A".repeat(max + 8);
+        let input = format!(
+            "{{\"path\":\"big\",\"excerpt\":\"{huge}\"}}\n{{\"path\":\"ok\",\"excerpt\":\"y\"}}\n"
+        );
+        let mut err = Vec::new();
+        let recs: Vec<_> = iter_jsonl_limited(input.as_bytes(), &mut err, max).collect();
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].path, "ok");
+        assert!(String::from_utf8_lossy(&err).contains("record too large"));
+    }
+
+    #[test]
+    fn record_at_exact_limit_is_accepted() {
+        let line = "{\"path\":\"x\",\"excerpt\":\"hello\"}\n".to_string();
+        let max = line.len();
+        let mut err = Vec::new();
+        let recs: Vec<_> = iter_jsonl_limited(line.as_bytes(), &mut err, max).collect();
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].path, "x");
+        assert!(err.is_empty());
+    }
+}

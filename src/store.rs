@@ -1,6 +1,6 @@
 //! Store local: rusqlite + sqlite-vec (sem servidor).
 
-use crate::quati::EMBEDDING_DIM;
+use crate::input::EMBEDDING_DIM;
 use rusqlite::{params, Connection};
 use std::path::Path;
 
@@ -229,7 +229,7 @@ mod tests {
     fn query_sample_jsonl_excerpt_matches_indexed_path() {
         use crate::embed::Embedder;
         use crate::embed::MockEmbedder;
-        use crate::quati::iter_jsonl;
+        use crate::input::iter_jsonl;
         use sha2::{Digest, Sha256};
         use std::io::{BufReader, Cursor};
 

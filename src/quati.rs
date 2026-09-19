@@ -1,12 +1,9 @@
-//! Parse Quirky Quati `.jsonl` (campo `excerpt`) — fail-graceful, nunca panic.
+//! Quirky Quati JSONL adapter — optional, not the core ingest contract (issue #2).
 
+use crate::input::{AcceptedRecord, LineOutcome};
 use serde::Deserialize;
-use std::io::{BufRead, Write};
 
-/// Dimensão canônica do scaffold (all-MiniLM-L6-v2).
-pub const EMBEDDING_DIM: usize = 384;
-
-/// Linha de arquivo do inventário Quati (campos relevantes).
+/// File-inventory line from Quati (camelCase fields).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuatiFileLine {
@@ -24,22 +21,7 @@ pub struct QuatiFileLine {
     pub excerpt_status: Option<String>,
 }
 
-/// Registro aceito para embedding + store.
-#[derive(Debug, Clone)]
-pub struct AcceptedRecord {
-    pub path: String,
-    pub excerpt: String,
-    pub source_hash: Option<String>,
-}
-
-/// Resultado de uma linha do JSONL.
-#[derive(Debug)]
-pub enum LineOutcome {
-    Accepted(AcceptedRecord),
-    Skipped { reason: &'static str },
-}
-
-/// Avalia uma linha JSON já desserializada.
+/// Evaluate a deserialized Quati line. `EXCERPT_OK` is an adapter rule, not a core one.
 pub fn evaluate_line(line: QuatiFileLine) -> LineOutcome {
     let ty = line.r#type.as_deref().unwrap_or("");
     if ty == "meta" {
@@ -82,40 +64,6 @@ pub fn evaluate_line(line: QuatiFileLine) -> LineOutcome {
         path,
         excerpt,
         source_hash: line.hash,
-    })
-}
-
-/// Lê JSONL linha a linha. Linha malformada → loga em `err` e pula (sem panic).
-pub fn iter_jsonl<R: BufRead, E: Write>(
-    reader: R,
-    mut err: E,
-) -> impl Iterator<Item = AcceptedRecord> {
-    reader.lines().filter_map(move |line_res| {
-        let line = match line_res {
-            Ok(l) => l,
-            Err(e) => {
-                let _ = writeln!(err, "lynx: skip (io): {e}");
-                return None;
-            }
-        };
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            return None;
-        }
-        let parsed: QuatiFileLine = match serde_json::from_str(trimmed) {
-            Ok(v) => v,
-            Err(e) => {
-                let _ = writeln!(err, "lynx: skip (malformed json): {e}");
-                return None;
-            }
-        };
-        match evaluate_line(parsed) {
-            LineOutcome::Accepted(rec) => Some(rec),
-            LineOutcome::Skipped { reason } => {
-                let _ = writeln!(err, "lynx: skip ({reason})");
-                None
-            }
-        }
     })
 }
 
@@ -168,16 +116,5 @@ mod tests {
             evaluate_line(line),
             LineOutcome::Skipped { reason: "meta" }
         ));
-    }
-
-    #[test]
-    fn malformed_json_does_not_panic() {
-        let input = "{not json}\n{\"type\":\"file\",\"relPath\":\"x\",\"excerpt\":\"y\",\"excerptStatus\":\"EXCERPT_OK\"}\n";
-        let mut err = Vec::new();
-        let recs: Vec<_> = iter_jsonl(input.as_bytes(), &mut err).collect();
-        assert_eq!(recs.len(), 1);
-        assert_eq!(recs[0].path, "x");
-        let err_s = String::from_utf8_lossy(&err);
-        assert!(err_s.contains("malformed"));
     }
 }

@@ -20,7 +20,7 @@ Missão diferente, output diferente. **Nunca confundir nem fundir.** O Lynx não
 Local-first, sem call-home. O propósito **é** parar de mandar o repositório pra LLMs externas. O conteúdo fica na máquina; o que sai (se sair) é decisão **explícita** do operador.
 
 ## 6. I/O determinístico + fail-graceful
-Consome `.jsonl` do Quati (campo `excerpt`). **Nunca** panica em arquivo malformado — erro estruturado, segue o pipeline. Mesmo input → mesmo output (reprodutível).
+Consome JSONL no **contrato mínimo agnóstico** `{ excerpt, id|path }` (hash de origem opcional). **Quati é um adapter** (`type=file` + `excerptStatus=EXCERPT_OK`), não o núcleo. **Nunca** panica em arquivo malformado — erro estruturado, segue o pipeline. Cada registro tem teto de tamanho (CWE-400). Mesmo input → mesmo output (reprodutível).
 
 ## 7. Store local, sem servidor
 `sqlite-vec` embarcado (alinha com o SQLite do Boar). **Proibido** banco vetorial em servidor (Milvus/Qdrant-server) — viola local-only/air-gapped.
