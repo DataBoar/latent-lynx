@@ -1,14 +1,15 @@
-//! Latent Lynx — JSONL (Quati `excerpt`) → embeddings → sqlite-vec.
+//! Latent Lynx — source-agnostic JSONL → embeddings → sqlite-vec.
 //!
 //! DOUTRINA: Rust only · candle (não rust-bert) · sqlite-vec local · fail-graceful · sem LLM.
 
 mod embed;
+mod input;
 mod quati;
 mod store;
 
 use clap::Parser;
 use embed::{make_embedder, Embedder};
-use quati::iter_jsonl_limited;
+use input::iter_jsonl_limited;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs::File;
@@ -19,7 +20,7 @@ use std::process::ExitCode;
 #[derive(Debug, Parser)]
 #[command(
     name = "latent-lynx",
-    about = "Local air-gapped embeddings from Quati JSONL (excerpt) into sqlite-vec"
+    about = "Local air-gapped embeddings from JSONL (excerpt + id/path) into sqlite-vec"
 )]
 struct Cli {
     /// Input `.jsonl` (omit = stdin). Ignored when `--query` is set.
@@ -47,7 +48,7 @@ struct Cli {
     top_k: usize,
 
     /// Max bytes per JSONL record (CWE-400). Default 8 MiB.
-    #[arg(long, default_value_t = quati::MAX_RECORD_BYTES)]
+    #[arg(long, default_value_t = input::MAX_RECORD_BYTES)]
     max_record_bytes: usize,
 }
 
@@ -144,7 +145,7 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
 fn process_one(
     conn: &rusqlite::Connection,
     embedder: &dyn Embedder,
-    rec: &quati::AcceptedRecord,
+    rec: &input::AcceptedRecord,
 ) -> Result<(), String> {
     let vector = embedder.embed(&rec.excerpt)?;
     let hash = excerpt_hash(&rec.excerpt);
@@ -165,7 +166,7 @@ fn main() -> ExitCode {
         match run_index(&cli) {
             Ok((accepted, stored)) => {
                 if accepted == 0 {
-                    eprintln!("lynx: no accepted records (check excerptStatus=EXCERPT_OK)");
+                    eprintln!("lynx: no accepted records (need excerpt + id/path; Quati adapter also needs excerptStatus=EXCERPT_OK)");
                     ExitCode::from(2)
                 } else if stored == 0 {
                     ExitCode::from(3)

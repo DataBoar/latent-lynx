@@ -1,6 +1,6 @@
 //! Embeddings: mock determinístico (default) + candle feature-gated (air-gap).
 
-use crate::quati::EMBEDDING_DIM;
+use crate::input::EMBEDDING_DIM;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
