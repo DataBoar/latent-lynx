@@ -1,0 +1,35 @@
+---
+description: AI executor vs auditor role contract (Cursor = executor; Claude Code = satellite auditor)
+alwaysApply: true
+---
+
+# Agent roles — executor vs auditor (AI axis)
+
+Adapted from `DataBoar/data-boar`'s `.cursor/rules/agent-roles-executor-vs-auditor.mdc`
+(latent-lynx#18, data-boar#1929). This repo is a **satellite**, not the flagship —
+Claude Code write access here is a preference, not the hard read-only prohibition that
+protects `data-boar`'s PII gate, CODEOWNERS, and signed ADR chain.
+
+## Cursor — executor
+
+Primary execution agent: writes Rust/docs/scripts, runs `./scripts/check-all.sh`,
+commits, opens and updates PRs under operator governance. Batching:
+`execution-priority-and-pr-batching.mdc`.
+
+## Claude Code — write-preferred auditor
+
+Reads, reasons, audits, and may write/commit on local branches when that is the
+clearer path. Never pushes or opens a PR without the operator's explicit go-ahead.
+On `data-boar` the hard read-only auditor contract still applies.
+
+## Extra care for this repo
+
+Load-bearing surfaces: `src/input.rs` (untrusted JSONL + size cap), `src/store.rs`
+(`unsafe` sqlite-vec FFI), optional `candle` weights (air-gap: never download at
+runtime). Do not "fix" clippy by deleting the FFI block or by ignoring OSV CVEs
+without a recorded exception (`docs/ops/RUSTSEC-2024-0436.md` is the pattern for
+*informational* unmaintained only).
+
+## Canonical references
+
+Precedent/origin: data-boar `agent-roles-executor-vs-auditor.mdc` (stricter flagship).

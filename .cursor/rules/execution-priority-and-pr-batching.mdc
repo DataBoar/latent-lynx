@@ -1,0 +1,26 @@
+---
+description: Token-aware sequencing and PR batching (avoid micro-PR / GHAS chaos)
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# PR batching (avoid micro-PR chaos)
+
+Adapted from `DataBoar/data-boar/.cursor/rules/execution-priority-and-pr-batching.mdc`
+(latent-lynx#18, data-boar#1929). This is a **Rust satellite** (`scripts/check-all.sh`,
+`cargo test` / `clippy`, `.github/workflows/ci.yml` + `osv-scanner.yml`). Do not paste
+PowerShell/`check-all.ps1` examples from the flagship as if they were this repo's gate.
+
+1. **Commit locally** at coherent checkpoints (one theme or a small batch). Conventional
+   Commits. Do not let a huge uncommitted tree accumulate.
+1. **One PR per theme**, not one PR per GitHub issue. Related issues that share a branch
+   (this repo's hygiene/security epic is the example) land together. Micro-PRs only when
+   the change is truly standalone.
+1. **Keep commit grouping visible:** `feature` / `workflow` / `documentation` in separate
+   commits when practical. Mixed `feature + workflow` in one commit only for an emergency.
+1. **Refresh from `main`** before push. Local `./scripts/check-all.sh` must be green
+   before publishing (see `check-all-gate.mdc`).
+1. **Do not** open a new PR to dodge GHAS/Actions cost when the work belongs on an
+   already-open themed PR.
+
+Precedent/origin: data-boar `execution-priority-and-pr-batching.mdc`.
