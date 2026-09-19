@@ -1,8 +1,7 @@
 # CI: cargo fmt / check / test / clippy (latent-lynx#15).
 #
 # osv-scanner is a separate workflow (.github/workflows/osv-scanner.yml) —
-# do not duplicate here. No deny.toml in this crate, so cargo-deny is not
-# installed (local check-all.sh already skips it when the file is absent).
+# do not duplicate here. deny.toml is present; cargo-deny runs after audit.
 #
 # Third-party Actions pinned to full commit SHAs (tag in comment).
 name: CI
@@ -46,8 +45,13 @@ jobs:
       - name: cargo clippy (deny warnings)
         run: cargo clippy --all-targets --locked -- -D warnings
 
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --version 0.22.2 --locked --force
+      - name: Install cargo-audit and cargo-deny
+        run: |
+          cargo install cargo-audit --version 0.22.2 --locked --force
+          cargo install cargo-deny --version 0.19.9 --locked --force
 
       - name: cargo audit (RUSTSEC)
         run: cargo audit
+
+      - name: cargo deny check
+        run: cargo deny check advisories bans licenses sources
