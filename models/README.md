@@ -11,16 +11,46 @@ models/all-MiniLM-L6-v2/
   config.json
 ```
 
-Point the CLI at the directory:
+Point the CLI at the directory (absolute path recommended in lab):
 
 ```bash
-cargo run --features candle -- --embedder candle --model-dir models/all-MiniLM-L6-v2 --input fixtures/sample.jsonl
+cargo run --features candle -- \
+  --embedder candle \
+  --model-dir /path/to/all-MiniLM-L6-v2 \
+  --input fixtures/sample.jsonl
 ```
 
-## Scaffold note
+## Integrity pin (`model.safetensors`)
 
-Default builds use **`MockEmbedder`** (deterministic SHA-256 → 384-d). The `candle` feature compiles the MiniLM path; the forward pass lands in a follow-up once weights are bundled via release/operator copy.
+SHA-256 (operator bundle, Apache-2.0 `sentence-transformers/all-MiniLM-L6-v2`):
+
+`53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db`
+
+`CandleEmbedder::load` fails closed if the hash diverges.
+
+## Parity test (sentence-transformers)
+
+Fixture: `tests/fixtures/minilm_parity/parity_ref.json` (generated offline).
+
+```bash
+export LYNX_MODEL_DIR=/absolute/path/to/all-MiniLM-L6-v2
+cargo test --features candle minilm_parity
+```
+
+Regenerate reference (offline, ST installed):
+
+```bash
+python3 scripts/gen_minilm_parity_ref.py
+```
+
+## CPU benchmark (smoke)
+
+With `LYNX_MODEL_DIR` set, `minilm_embed_batch_cpu_benchmark_smoke` prints ms/text to test output.
 
 ## Do not commit
 
-`*.safetensors` / `*.onnx` / `*.gguf` are gitignored (see root `.gitignore`).
+`*.safetensors` / `*.onnx` / `*.gguf` are gitignored (see root `.gitignore`). `tokenizer.json` / `config.json` stay with the operator bundle beside the weights (not redistributed in git).
+
+## Consumer note (Data Boar DL)
+
+Rust/candle embeddings are **not** bit-identical to Python `sentence-transformers` at float epsilon, but parity is proven vs ST for the same weights (see fixture). Downstream classifiers (e.g. [data-boar#2024](https://github.com/DataBoar/data-boar/issues/2024)) need **retrain + parity** on the Rust encoder — not plug-and-play.

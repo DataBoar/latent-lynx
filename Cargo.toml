@@ -30,6 +30,11 @@ tokenizers = { version = "0.22", optional = true, default-features = false, feat
 [dev-dependencies]
 tempfile = "3"
 
+[[test]]
+name = "minilm_parity"
+path = "tests/minilm_parity.rs"
+required-features = ["candle"]
+
 [lints.clippy]
 # Issue #6: FFI sqlite-vec registration must keep explicit transmute types
 # (already annotated in src/store.rs). Deny so a silent untyped transmute
