@@ -28,7 +28,7 @@ O Lynx **não** detecta PII; o Boar **não** faz busca semântica. **Zero sobrep
 Rust · [`candle`](https://github.com/huggingface/candle) (HF, puro-Rust) · `all-MiniLM-L6-v2` (384-dim) · `sqlite-vec` via `rusqlite` · `serde`/`serde_json`.
 
 ## Status
-**Scaffold Rust.** `src/{main,input,quati,embed,store}.rs` — JSONL agnóstico (`excerpt` + `id`/`path`) ou adapter Quati (`excerptStatus=EXCERPT_OK`) → mock/candle embeddings → `sqlite-vec`. Ver [`DOUTRINA.md`](DOUTRINA.md) + [`docs/adr/ADR-0001`](docs/adr/ADR-0001-language-and-ml-stack.md).
+**Rust + MiniLM forward (feature `candle`).** JSONL agnóstico (`excerpt` + `id`/`path`) ou adapter Quati (`excerptStatus=EXCERPT_OK`) → `MockEmbedder` (default) ou `CandleEmbedder` (safetensors locais, mean-pool + L2, 384-d) → `sqlite-vec`. Pesos: [`models/README.md`](models/README.md). Ver [`DOUTRINA.md`](DOUTRINA.md) + [`docs/adr/ADR-0001`](docs/adr/ADR-0001-language-and-ml-stack.md).
 
 ```bash
 cargo test

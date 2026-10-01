@@ -2,14 +2,10 @@
 //!
 //! DOUTRINA: Rust only · candle (não rust-bert) · sqlite-vec local · fail-graceful · sem LLM.
 
-mod embed;
-mod input;
-mod quati;
-mod store;
-
 use clap::Parser;
-use embed::{make_embedder, Embedder};
-use input::iter_jsonl_limited;
+use latent_lynx::embed::{make_embedder, Embedder};
+use latent_lynx::input::{self, iter_jsonl_limited};
+use latent_lynx::store;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs::File;
