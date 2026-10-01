@@ -35,9 +35,10 @@ cargo test
 cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx.db
 # pipe:  cat fixtures/sample.jsonl | cargo run -- --db /tmp/lynx.db
 
-# KNN query (JSON no stdout — consumidores via subprocess, ex. keen-platypus#151):
+# KNN query (JSON envelope no stdout — ver docs/ops/QUERY_AND_INDEX_MANIFEST.md):
+cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx.db
 cargo run -- --db /tmp/lynx.db --query "hello lynx sample" --top-k 3
-# → [{"path":"a.txt","distance":15.698...}, ...]
+# → {"contract_version":"1.0.0","kind":"lynx_query_hits","hits":[...]}
 ```
 
 ## Gate local

@@ -12,6 +12,10 @@ pub const MINILM_SAFETENSORS_SHA256: &str =
 pub trait Embedder {
     fn embed(&self, text: &str) -> Result<Vec<f32>, String>;
     fn name(&self) -> &'static str;
+    /// SHA-256 of on-disk weights when the embedder loads a pinned bundle (candle); `None` for mock.
+    fn weights_sha256(&self) -> Option<&str> {
+        None
+    }
 }
 
 /// Mock: hash SHA-256 do texto → 384 floats em [-1, 1].

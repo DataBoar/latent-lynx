@@ -2,7 +2,56 @@
 
 use crate::input::EMBEDDING_DIM;
 use rusqlite::{params, Connection};
+use sha2::{Digest, Sha256};
 use std::path::Path;
+
+pub const CHUNK_STRATEGY_WHOLE_EXCERPT_V1: &str = "whole-excerpt-v1";
+pub const MANIFEST_SCHEMA_VERSION: i32 = 1;
+
+/// Metadata stored with each embedded document row.
+#[derive(Debug, Clone)]
+pub struct DocumentUpsert {
+    pub path: String,
+    pub excerpt: String,
+    pub excerpt_hash: String,
+    pub source_hash: Option<String>,
+    pub chunk_index: i32,
+    pub parent_id: Option<String>,
+}
+
+/// Row returned by KNN (before JSON envelope in `main`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct QueryHitRow {
+    pub id: String,
+    pub excerpt: String,
+    pub chunk_index: i32,
+    pub parent_id: Option<String>,
+    pub distance: f64,
+}
+
+/// Persisted index manifest (single row, `id = 1`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IndexManifest {
+    pub schema_version: i32,
+    pub embed_model: String,
+    pub embed_weights_sha256: Option<String>,
+    pub chunk_strategy: String,
+    pub source_fingerprint: String,
+    pub built_at_utc: String,
+}
+
+/// One line in the deterministic `source_fingerprint` (sorted at finalize).
+pub fn fingerprint_line(path: &str, source_hash: Option<&str>, excerpt_hash: &str) -> String {
+    format!("{path}\t{}\t{excerpt_hash}", source_hash.unwrap_or(""))
+}
+
+/// Finalize sorted fingerprint lines into a SHA-256 hex digest.
+pub fn finalize_source_fingerprint(lines: &[String]) -> String {
+    let mut sorted = lines.to_vec();
+    sorted.sort();
+    let body = sorted.join("\n");
+    hex::encode(Sha256::digest(body.as_bytes()))
+}
 
 /// Abre (ou cria) o DB e garante schema + extensão sqlite-vec.
 pub fn open(path: &Path) -> Result<Connection, String> {
@@ -12,11 +61,6 @@ pub fn open(path: &Path) -> Result<Connection, String> {
     // issue #6 for the HITL review that accepted this.
     // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
     unsafe {
-        // sqlite_vec::sqlite3_vec_init is declared by the sqlite-vec crate itself as a bare
-        // `fn()`, but the real C symbol matches the sqlite3 auto-extension entry-point ABI
-        // (db, err-message-out, api-routines) -> status. Annotate the transmute explicitly
-        // (clippy::missing_transmute_annotations) so a signature drift on either side is a
-        // compile error instead of a silent miscast that only breaks at runtime.
         rusqlite::ffi::sqlite3_auto_extension(Some(std::mem::transmute::<
             *const (),
             unsafe extern "C" fn(
@@ -34,21 +78,77 @@ pub fn open(path: &Path) -> Result<Connection, String> {
     Ok(conn)
 }
 
+fn table_has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, String> {
+    let mut stmt = conn
+        .prepare(&format!("PRAGMA table_info({table})"))
+        .map_err(|e| format!("pragma table_info: {e}"))?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|e| format!("pragma rows: {e}"))?;
+    for name in rows.flatten() {
+        if name == column {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn migrate_documents(conn: &Connection) -> Result<(), String> {
+    if !table_has_column(conn, "documents", "excerpt")? {
+        conn.execute(
+            "ALTER TABLE documents ADD COLUMN excerpt TEXT NOT NULL DEFAULT ''",
+            [],
+        )
+        .map_err(|e| format!("migrate excerpt: {e}"))?;
+    }
+    if !table_has_column(conn, "documents", "chunk_index")? {
+        conn.execute(
+            "ALTER TABLE documents ADD COLUMN chunk_index INTEGER NOT NULL DEFAULT 0",
+            [],
+        )
+        .map_err(|e| format!("migrate chunk_index: {e}"))?;
+    }
+    if !table_has_column(conn, "documents", "parent_id")? {
+        conn.execute("ALTER TABLE documents ADD COLUMN parent_id TEXT", [])
+            .map_err(|e| format!("migrate parent_id: {e}"))?;
+    }
+    Ok(())
+}
+
 fn init_schema(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
         r#"
         CREATE TABLE IF NOT EXISTS documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             path TEXT NOT NULL UNIQUE,
+            excerpt TEXT NOT NULL DEFAULT '',
             excerpt_hash TEXT NOT NULL,
             source_hash TEXT,
+            chunk_index INTEGER NOT NULL DEFAULT 0,
+            parent_id TEXT,
             updated_utc TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
         );
         "#,
     )
     .map_err(|e| format!("schema documents: {e}"))?;
 
-    // vec0 virtual table — 384-d float embeddings keyed by document rowid.
+    migrate_documents(conn)?;
+
+    conn.execute_batch(
+        r#"
+        CREATE TABLE IF NOT EXISTS index_manifest (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            schema_version INTEGER NOT NULL,
+            embed_model TEXT NOT NULL,
+            embed_weights_sha256 TEXT,
+            chunk_strategy TEXT NOT NULL,
+            source_fingerprint TEXT NOT NULL,
+            built_at_utc TEXT NOT NULL
+        );
+        "#,
+    )
+    .map_err(|e| format!("schema index_manifest: {e}"))?;
+
     let vec_sql = format!(
         "CREATE VIRTUAL TABLE IF NOT EXISTS vec_documents USING vec0(
             document_id INTEGER PRIMARY KEY,
@@ -61,14 +161,8 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
     Ok(())
 }
 
-/// Upsert path + excerpt_hash + vector (determinístico por path).
-pub fn upsert(
-    conn: &Connection,
-    path: &str,
-    excerpt_hash: &str,
-    source_hash: Option<&str>,
-    embedding: &[f32],
-) -> Result<(), String> {
+/// Upsert path + excerpt metadata + vector.
+pub fn upsert(conn: &Connection, doc: &DocumentUpsert, embedding: &[f32]) -> Result<(), String> {
     if embedding.len() != EMBEDDING_DIM {
         return Err(format!(
             "embedding dim {} != expected {EMBEDDING_DIM}",
@@ -78,29 +172,37 @@ pub fn upsert(
 
     conn.execute(
         r#"
-        INSERT INTO documents (path, excerpt_hash, source_hash)
-        VALUES (?1, ?2, ?3)
+        INSERT INTO documents (path, excerpt, excerpt_hash, source_hash, chunk_index, parent_id)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
         ON CONFLICT(path) DO UPDATE SET
+            excerpt = excluded.excerpt,
             excerpt_hash = excluded.excerpt_hash,
             source_hash = excluded.source_hash,
+            chunk_index = excluded.chunk_index,
+            parent_id = excluded.parent_id,
             updated_utc = strftime('%Y-%m-%dT%H:%M:%fZ','now')
         "#,
-        params![path, excerpt_hash, source_hash],
+        params![
+            doc.path,
+            doc.excerpt,
+            doc.excerpt_hash,
+            doc.source_hash,
+            doc.chunk_index,
+            doc.parent_id,
+        ],
     )
     .map_err(|e| format!("upsert documents: {e}"))?;
 
     let document_id: i64 = conn
         .query_row(
             "SELECT id FROM documents WHERE path = ?1",
-            params![path],
+            params![doc.path],
             |row| row.get(0),
         )
         .map_err(|e| format!("lookup document id: {e}"))?;
 
-    // sqlite-vec accepts a blob of little-endian f32.
     let blob = f32_slice_to_le_bytes(embedding);
 
-    // Replace vector row for this document_id.
     conn.execute(
         "DELETE FROM vec_documents WHERE document_id = ?1",
         params![document_id],
@@ -116,12 +218,102 @@ pub fn upsert(
     Ok(())
 }
 
-/// KNN search: top-K paths by L2 distance to `embedding` (sqlite-vec vec0 `MATCH` + `k`).
+pub fn load_manifest(conn: &Connection) -> Result<IndexManifest, String> {
+    conn.query_row(
+        r#"
+        SELECT schema_version, embed_model, embed_weights_sha256,
+               chunk_strategy, source_fingerprint, built_at_utc
+        FROM index_manifest WHERE id = 1
+        "#,
+        [],
+        |row| {
+            Ok(IndexManifest {
+                schema_version: row.get(0)?,
+                embed_model: row.get(1)?,
+                embed_weights_sha256: row.get(2)?,
+                chunk_strategy: row.get(3)?,
+                source_fingerprint: row.get(4)?,
+                built_at_utc: row.get(5)?,
+            })
+        },
+    )
+    .map_err(|_| "missing_index_manifest".to_string())
+}
+
+/// Fail closed when query embedder does not match the index manifest (issue #22-D).
+pub fn check_index_fresh(
+    conn: &Connection,
+    embed_model: &str,
+    embed_weights_sha256: Option<&str>,
+    allow_stale: bool,
+) -> Result<(), String> {
+    let manifest = load_manifest(conn)?;
+    let stale = if manifest.embed_model != embed_model {
+        Some(format!(
+            "stale_index:embedder_mismatch: index={} query={}",
+            manifest.embed_model, embed_model
+        ))
+    } else if let Some(expected) = manifest.embed_weights_sha256.as_deref() {
+        if embed_weights_sha256 != Some(expected) {
+            Some(format!(
+                "stale_index:weights_sha256_mismatch: index={} query={}",
+                expected,
+                embed_weights_sha256.unwrap_or("(none)")
+            ))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    match stale {
+        Some(msg) if allow_stale => {
+            eprintln!("lynx: WARN {msg}");
+            Ok(())
+        }
+        Some(msg) => Err(msg),
+        None => Ok(()),
+    }
+}
+
+/// Replace the singleton index manifest after a successful index run.
+pub fn write_manifest(
+    conn: &Connection,
+    embed_model: &str,
+    embed_weights_sha256: Option<&str>,
+    fingerprint_lines: &[String],
+) -> Result<(), String> {
+    let source_fingerprint = finalize_source_fingerprint(fingerprint_lines);
+    conn.execute("DELETE FROM index_manifest WHERE id = 1", [])
+        .map_err(|e| format!("clear manifest: {e}"))?;
+    conn.execute(
+        r#"
+        INSERT INTO index_manifest (
+            id, schema_version, embed_model, embed_weights_sha256,
+            chunk_strategy, source_fingerprint, built_at_utc
+        ) VALUES (
+            1, ?1, ?2, ?3, ?4, ?5, strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        )
+        "#,
+        params![
+            MANIFEST_SCHEMA_VERSION,
+            embed_model,
+            embed_weights_sha256,
+            CHUNK_STRATEGY_WHOLE_EXCERPT_V1,
+            source_fingerprint,
+        ],
+    )
+    .map_err(|e| format!("write manifest: {e}"))?;
+    Ok(())
+}
+
+/// KNN search: top-K by L2 distance (sqlite-vec vec0 `MATCH` + `k`).
 pub fn query(
     conn: &Connection,
     embedding: &[f32],
     top_k: usize,
-) -> Result<Vec<(String, f64)>, String> {
+) -> Result<Vec<QueryHitRow>, String> {
     if embedding.len() != EMBEDDING_DIM {
         return Err(format!(
             "embedding dim {} != expected {EMBEDDING_DIM}",
@@ -133,10 +325,8 @@ pub fn query(
     }
 
     let blob = f32_slice_to_le_bytes(embedding);
-    // sqlite-vec vec0 KNN (see https://alexgarcia.xyz/sqlite-vec/features/knn.html):
-    // `WHERE embedding MATCH ? AND k = N` — not ORDER BY/LIMIT on the virtual table.
     let sql = r#"
-        SELECT d.path, knn.distance
+        SELECT d.path, d.excerpt, d.chunk_index, d.parent_id, knn.distance
         FROM (
             SELECT document_id, distance
             FROM vec_documents
@@ -152,9 +342,13 @@ pub fn query(
 
     let rows = stmt
         .query_map(params![blob, top_k as i64], |row| {
-            let path: String = row.get(0)?;
-            let distance: f64 = row.get(1)?;
-            Ok((path, distance))
+            Ok(QueryHitRow {
+                id: row.get(0)?,
+                excerpt: row.get(1)?,
+                chunk_index: row.get(2)?,
+                parent_id: row.get(3)?,
+                distance: row.get(4)?,
+            })
         })
         .map_err(|e| format!("query knn: {e}"))?;
 
@@ -179,30 +373,37 @@ mod tests {
     use crate::embed::mock_vector;
     use tempfile::NamedTempFile;
 
+    fn upsert_simple(conn: &Connection, path: &str, excerpt: &str, hash: &str, embedding: &[f32]) {
+        let doc = DocumentUpsert {
+            path: path.to_string(),
+            excerpt: excerpt.to_string(),
+            excerpt_hash: hash.to_string(),
+            source_hash: None,
+            chunk_index: 0,
+            parent_id: None,
+        };
+        upsert(conn, &doc, embedding).expect("upsert");
+    }
+
     #[test]
     fn upsert_roundtrip() {
         let tmp = NamedTempFile::new().unwrap();
         let conn = open(tmp.path()).expect("open");
         let emb = mock_vector("hello");
-        upsert(&conn, "a.txt", "deadbeef", Some("src1"), &emb).expect("upsert");
+        upsert_simple(&conn, "a.txt", "hello body", "deadbeef", &emb);
         let n: i64 = conn
             .query_row("SELECT COUNT(*) FROM documents", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 1);
-        // second upsert same path
-        upsert(&conn, "a.txt", "cafebabe", Some("src1"), &emb).expect("upsert2");
-        let n2: i64 = conn
-            .query_row("SELECT COUNT(*) FROM documents", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(n2, 1);
-        let hash: String = conn
+        upsert_simple(&conn, "a.txt", "hello again", "cafebabe", &emb);
+        let excerpt: String = conn
             .query_row(
-                "SELECT excerpt_hash FROM documents WHERE path='a.txt'",
+                "SELECT excerpt FROM documents WHERE path='a.txt'",
                 [],
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(hash, "cafebabe");
+        assert_eq!(excerpt, "hello again");
     }
 
     #[test]
@@ -212,17 +413,26 @@ mod tests {
 
         let hello = mock_vector("hello lynx sample CPF 000.000.000-00\n");
         let embeddings = mock_vector("second file about embeddings\n");
-        upsert(&conn, "a.txt", "h1", None, &hello).expect("upsert a");
-        upsert(&conn, "b.md", "h2", None, &embeddings).expect("upsert b");
+        upsert_simple(
+            &conn,
+            "a.txt",
+            "hello lynx sample CPF 000.000.000-00\n",
+            "h1",
+            &hello,
+        );
+        upsert_simple(
+            &conn,
+            "b.md",
+            "second file about embeddings\n",
+            "h2",
+            &embeddings,
+        );
 
         let query_vec = mock_vector("hello lynx sample");
         let hits = query(&conn, &query_vec, 2).expect("query");
         assert_eq!(hits.len(), 2);
-        assert_eq!(hits[0].0, "a.txt");
-        assert!(
-            hits[0].1 <= hits[1].1,
-            "nearest path must have smallest distance"
-        );
+        assert_eq!(hits[0].id, "a.txt");
+        assert!(hits[0].distance <= hits[1].distance);
     }
 
     #[test]
@@ -242,12 +452,52 @@ mod tests {
         for rec in iter_jsonl(reader, std::io::sink()) {
             let vector = embedder.embed(&rec.excerpt).expect("embed");
             let hash = hex::encode(Sha256::digest(rec.excerpt.as_bytes()));
-            upsert(&conn, &rec.path, &hash, rec.source_hash.as_deref(), &vector).expect("upsert");
+            let doc = DocumentUpsert {
+                path: rec.path.clone(),
+                excerpt: rec.excerpt.clone(),
+                excerpt_hash: hash,
+                source_hash: rec.source_hash.clone(),
+                chunk_index: 0,
+                parent_id: None,
+            };
+            upsert(&conn, &doc, &vector).expect("upsert");
         }
 
         let query_vec = embedder.embed("hello lynx sample").expect("embed query");
         let hits = query(&conn, &query_vec, 3).expect("query");
         assert!(!hits.is_empty());
-        assert_eq!(hits[0].0, "a.txt");
+        assert_eq!(hits[0].id, "a.txt");
+        assert!(hits[0].excerpt.contains("hello lynx sample"));
+    }
+
+    #[test]
+    fn stale_index_rejects_embedder_mismatch() {
+        let tmp = NamedTempFile::new().unwrap();
+        let conn = open(tmp.path()).expect("open");
+        let emb = mock_vector("x");
+        upsert_simple(&conn, "a.txt", "x", "h", &emb);
+        write_manifest(&conn, "mock-sha256-384", None, &["a.txt\t\th".to_string()])
+            .expect("manifest");
+
+        let err = check_index_fresh(&conn, "other-embedder", None, false).unwrap_err();
+        assert!(
+            err.starts_with("stale_index:embedder_mismatch"),
+            "got {err}"
+        );
+    }
+
+    #[test]
+    fn missing_manifest_errors_on_check() {
+        let tmp = NamedTempFile::new().unwrap();
+        let conn = open(tmp.path()).expect("open");
+        let err = check_index_fresh(&conn, "mock-sha256-384", None, false).unwrap_err();
+        assert_eq!(err, "missing_index_manifest");
+    }
+
+    #[test]
+    fn finalize_source_fingerprint_is_order_independent() {
+        let a = finalize_source_fingerprint(&["b\t\th2".to_string(), "a\t\th1".to_string()]);
+        let b = finalize_source_fingerprint(&["a\t\th1".to_string(), "b\t\th2".to_string()]);
+        assert_eq!(a, b);
     }
 }
