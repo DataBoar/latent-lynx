@@ -2,7 +2,7 @@
 //!
 //! Requires `--features candle` and `LYNX_MODEL_DIR` pointing at local weights.
 
-use latent_lynx::embed::{make_embedder, Embedder};
+use latent_lynx::embed::make_embedder;
 use serde::Deserialize;
 use std::path::PathBuf;
 

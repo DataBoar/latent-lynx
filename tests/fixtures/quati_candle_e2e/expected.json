@@ -1,0 +1,11 @@
+{
+  "description": "Quati sample.jsonl retrieval contract (latent-lynx#24 dispatch a)",
+  "input_jsonl": "fixtures/sample.jsonl",
+  "query_text": "hello lynx sample",
+  "expected_nearest_path": "a.txt",
+  "top_k": 2,
+  "tolerance": {
+    "nearest_must_be_first": true,
+    "strict_distance_order_when_top_k_at_least_2": true
+  }
+}

@@ -47,6 +47,27 @@ python3 scripts/gen_minilm_parity_ref.py
 
 With `LYNX_MODEL_DIR` set, `minilm_embed_batch_cpu_benchmark_smoke` prints ms/text to test output.
 
+## E2E smoke (Quati JSONL → index → query)
+
+Proves the full pipe with real MiniLM (issue #24 dispatch **a**):
+
+```bash
+export LYNX_MODEL_DIR=/absolute/path/to/all-MiniLM-L6-v2
+cargo run --features candle -- \
+  --embedder candle --model-dir "$LYNX_MODEL_DIR" \
+  --input fixtures/sample.jsonl --db /tmp/lynx-e2e.db
+cargo run --features candle -- \
+  --embedder candle --model-dir "$LYNX_MODEL_DIR" \
+  --db /tmp/lynx-e2e.db --query "hello lynx sample" --top-k 2
+# first hit path should be "a.txt" with lower distance than the second
+```
+
+Integration test (same weights path via env):
+
+```bash
+cargo test --features candle quati_candle_e2e
+```
+
 ## Do not commit
 
 `*.safetensors` / `*.onnx` / `*.gguf` are gitignored (see root `.gitignore`). `tokenizer.json` / `config.json` stay with the operator bundle beside the weights (not redistributed in git).
