@@ -3,7 +3,7 @@ name = "latent-lynx"
 version = "0.1.0"
 edition = "2021"
 description = "Local air-gapped embedding layer — Quati JSONL (excerpt) → candle → sqlite-vec"
-license = "BSD-3-Clause"
+license-file = "LICENSE"
 publish = false
 
 [features]
