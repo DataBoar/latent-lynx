@@ -30,6 +30,13 @@ allow = [
 ]
 confidence-threshold = 0.8
 
+# latent-lynx itself is proprietary (publish = false; see LICENSE) — cargo-deny's licenses
+# check only understands the Cargo.toml `license` SPDX field, not `license-file`, so without
+# this it misreports our own crate as "unlicensed". `private.ignore` skips the licensing
+# check for workspace-local, unpublished crates; it does not affect dependency scanning.
+[licenses.private]
+ignore = true
+
 [bans]
 multiple-versions = "warn"
 wildcards = "allow"
