@@ -2,20 +2,20 @@
 //!
 //! DOUTRINA: Rust only · candle (não rust-bert) · sqlite-vec local · fail-graceful · sem LLM.
 
-mod embed;
-mod input;
-mod quati;
-mod store;
-
 use clap::Parser;
-use embed::{make_embedder, Embedder};
-use input::iter_jsonl_limited;
+use latent_lynx::embed::{make_embedder, Embedder};
+use latent_lynx::input::{self, iter_jsonl_limited};
+use latent_lynx::store;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{self, BufReader, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use store::{fingerprint_line, DocumentUpsert, QueryHitRow};
+
+pub const QUERY_CONTRACT_VERSION: &str = "1.0.0";
+pub const QUERY_KIND: &str = "lynx_query_hits";
 
 #[derive(Debug, Parser)]
 #[command(
@@ -50,12 +50,62 @@ struct Cli {
     /// Max bytes per JSONL record (CWE-400). Default 8 MiB.
     #[arg(long, default_value_t = input::MAX_RECORD_BYTES)]
     max_record_bytes: usize,
+
+    /// Allow query when embedder disagrees with index manifest (stderr WARN only).
+    #[arg(long)]
+    allow_stale_index: bool,
 }
 
 #[derive(Debug, Serialize)]
-struct QueryHit {
+struct QueryLocator {
     path: String,
+    chunk_index: i32,
+}
+
+#[derive(Debug, Serialize)]
+struct QueryHitOut {
+    id: String,
+    excerpt: String,
+    locator: QueryLocator,
+    score: f64,
     distance: f64,
+    chunk_index: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent_id: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct QueryResponse {
+    contract_version: &'static str,
+    kind: &'static str,
+    hits: Vec<QueryHitOut>,
+}
+
+pub fn distance_to_score(distance: f64) -> f64 {
+    1.0 / (1.0 + distance)
+}
+
+fn row_to_hit(row: QueryHitRow) -> QueryHitOut {
+    QueryHitOut {
+        id: row.id.clone(),
+        excerpt: row.excerpt,
+        locator: QueryLocator {
+            path: row.id.clone(),
+            chunk_index: row.chunk_index,
+        },
+        score: distance_to_score(row.distance),
+        distance: row.distance,
+        chunk_index: row.chunk_index,
+        parent_id: row.parent_id,
+    }
+}
+
+fn build_query_response(rows: Vec<QueryHitRow>) -> QueryResponse {
+    QueryResponse {
+        contract_version: QUERY_CONTRACT_VERSION,
+        kind: QUERY_KIND,
+        hits: rows.into_iter().map(row_to_hit).collect(),
+    }
 }
 
 fn excerpt_hash(excerpt: &str) -> String {
@@ -84,16 +134,18 @@ fn run_query(cli: &Cli) -> Result<(), String> {
     );
 
     let conn = store::open(&cli.db)?;
+    store::check_index_fresh(
+        &conn,
+        embedder.name(),
+        embedder.weights_sha256(),
+        cli.allow_stale_index,
+    )?;
     let vector = embedder.embed(text)?;
     let hits = store::query(&conn, &vector, cli.top_k)?;
-
-    let json_hits: Vec<QueryHit> = hits
-        .into_iter()
-        .map(|(path, distance)| QueryHit { path, distance })
-        .collect();
+    let response = build_query_response(hits);
 
     let stdout = io::stdout();
-    serde_json::to_writer(stdout.lock(), &json_hits)
+    serde_json::to_writer(stdout.lock(), &response)
         .map_err(|e| format!("write query json: {e}"))?;
     stdout
         .lock()
@@ -102,12 +154,19 @@ fn run_query(cli: &Cli) -> Result<(), String> {
     Ok(())
 }
 
+struct IndexSession {
+    fingerprint_lines: Vec<String>,
+}
+
 fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
     let embedder: Box<dyn Embedder> = make_embedder(&cli.embedder, cli.model_dir.as_deref())?;
 
     eprintln!("lynx: embedder={} db={}", embedder.name(), cli.db.display());
 
     let conn = store::open(&cli.db)?;
+    let mut session = IndexSession {
+        fingerprint_lines: Vec::new(),
+    };
 
     let stderr = io::stderr();
     let mut accepted = 0usize;
@@ -119,7 +178,7 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
             let reader = BufReader::new(f);
             for rec in iter_jsonl_limited(reader, stderr.lock(), cli.max_record_bytes) {
                 accepted += 1;
-                match process_one(&conn, embedder.as_ref(), &rec) {
+                match process_one(&conn, embedder.as_ref(), &rec, &mut session) {
                     Ok(()) => embedded_ok += 1,
                     Err(e) => eprintln!("lynx: skip embed/store for {}: {e}", rec.path),
                 }
@@ -130,12 +189,21 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
             let reader = BufReader::new(stdin.lock());
             for rec in iter_jsonl_limited(reader, stderr.lock(), cli.max_record_bytes) {
                 accepted += 1;
-                match process_one(&conn, embedder.as_ref(), &rec) {
+                match process_one(&conn, embedder.as_ref(), &rec, &mut session) {
                     Ok(()) => embedded_ok += 1,
                     Err(e) => eprintln!("lynx: skip embed/store for {}: {e}", rec.path),
                 }
             }
         }
+    }
+
+    if embedded_ok > 0 {
+        store::write_manifest(
+            &conn,
+            embedder.name(),
+            embedder.weights_sha256(),
+            &session.fingerprint_lines,
+        )?;
     }
 
     eprintln!("lynx: done accepted={accepted} stored={embedded_ok}");
@@ -146,10 +214,25 @@ fn process_one(
     conn: &rusqlite::Connection,
     embedder: &dyn Embedder,
     rec: &input::AcceptedRecord,
+    session: &mut IndexSession,
 ) -> Result<(), String> {
     let vector = embedder.embed(&rec.excerpt)?;
     let hash = excerpt_hash(&rec.excerpt);
-    store::upsert(conn, &rec.path, &hash, rec.source_hash.as_deref(), &vector)
+    let doc = DocumentUpsert {
+        path: rec.path.clone(),
+        excerpt: rec.excerpt.clone(),
+        excerpt_hash: hash,
+        source_hash: rec.source_hash.clone(),
+        chunk_index: 0,
+        parent_id: None,
+    };
+    store::upsert(conn, &doc, &vector)?;
+    session.fingerprint_lines.push(fingerprint_line(
+        &rec.path,
+        rec.source_hash.as_deref(),
+        &doc.excerpt_hash,
+    ));
+    Ok(())
 }
 
 fn main() -> ExitCode {
@@ -179,5 +262,33 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod query_output_tests {
+    use super::*;
+    use crate::store::QueryHitRow;
+
+    #[test]
+    fn query_response_has_contract_fields() {
+        let json = serde_json::to_value(build_query_response(vec![QueryHitRow {
+            id: "a.txt".into(),
+            excerpt: "hello".into(),
+            chunk_index: 0,
+            parent_id: None,
+            distance: 0.25,
+        }]))
+        .expect("json");
+        assert_eq!(json["contract_version"], QUERY_CONTRACT_VERSION);
+        assert_eq!(json["kind"], QUERY_KIND);
+        let hit = &json["hits"][0];
+        assert_eq!(hit["id"], "a.txt");
+        assert_eq!(hit["excerpt"], "hello");
+        assert_eq!(hit["chunk_index"], 0);
+        assert!(hit.get("parent_id").is_none() || hit["parent_id"].is_null());
+        assert_eq!(hit["distance"], 0.25);
+        assert_eq!(hit["score"], distance_to_score(0.25));
+        assert_eq!(hit["locator"]["path"], "a.txt");
     }
 }

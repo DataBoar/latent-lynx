@@ -3,7 +3,7 @@ name = "latent-lynx"
 version = "0.1.0"
 edition = "2021"
 description = "Local air-gapped embedding layer — Quati JSONL (excerpt) → candle → sqlite-vec"
-license = "BSD-3-Clause"
+license-file = "LICENSE"
 publish = false
 
 [features]
@@ -29,6 +29,16 @@ tokenizers = { version = "0.22", optional = true, default-features = false, feat
 
 [dev-dependencies]
 tempfile = "3"
+
+[[test]]
+name = "minilm_parity"
+path = "tests/minilm_parity.rs"
+required-features = ["candle"]
+
+[[test]]
+name = "quati_candle_e2e"
+path = "tests/quati_candle_e2e.rs"
+required-features = ["candle"]
 
 [lints.clippy]
 # Issue #6: FFI sqlite-vec registration must keep explicit transmute types
