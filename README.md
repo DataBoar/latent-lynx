@@ -28,18 +28,59 @@ O Lynx **não** detecta PII; o Boar **não** faz busca semântica. **Zero sobrep
 Rust · [`candle`](https://github.com/huggingface/candle) (HF, puro-Rust) · `all-MiniLM-L6-v2` (384-dim) · `sqlite-vec` via `rusqlite` · `serde`/`serde_json`.
 
 ## Status
-**Rust + MiniLM forward (feature `candle`).** JSONL agnóstico (`excerpt` + `id`/`path`) ou adapter Quati (`excerptStatus=EXCERPT_OK`) → `MockEmbedder` (default) ou `CandleEmbedder` (safetensors locais, mean-pool + L2, 384-d) → `sqlite-vec`. Pesos: [`models/README.md`](models/README.md). Ver [`DOUTRINA.md`](DOUTRINA.md) + [`docs/adr/ADR-0001`](docs/adr/ADR-0001-language-and-ml-stack.md).
+**Retrieval local utilizável.** Não é brain. Não detecta PII. Consumidor conhecido: Keen Platypus Stage 5 (`kp-lynx-query`).
+
+JSONL agnóstico (`excerpt` + `id`/`path`) ou adapter Quati (`excerptStatus=EXCERPT_OK`) → `MockEmbedder` (default) ou `CandleEmbedder` (feature `candle`, safetensors locais, mean-pool + L2, 384-d) → `sqlite-vec`. Pesos: [`models/README.md`](models/README.md). Ver [`DOUTRINA.md`](DOUTRINA.md) + [`docs/adr/ADR-0001`](docs/adr/ADR-0001-language-and-ml-stack.md).
+
+**Não é:** não classifica PII (Boar); não é agente (Zero/Strix); não sobe vetor pra nuvem.
 
 ```bash
 cargo test
 cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx.db
 # pipe:  cat fixtures/sample.jsonl | cargo run -- --db /tmp/lynx.db
 
-# KNN query (JSON envelope no stdout — ver docs/ops/QUERY_AND_INDEX_MANIFEST.md):
-cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx.db
 cargo run -- --db /tmp/lynx.db --query "hello lynx sample" --top-k 3
-# → {"contract_version":"1.0.0","kind":"lynx_query_hits","hits":[...]}
 ```
+
+## Contrato `--query`
+
+`--query` não indexa. Diagnóstico vai para stderr. O stdout é um único objeto JSON e uma newline (contrato `1.0.0`, issue #22). `--top-k` default é 5. `--input` é ignorado nesse modo (aviso no stderr).
+
+```json
+{
+  "contract_version": "1.0.0",
+  "kind": "lynx_query_hits",
+  "hits": [
+    {
+      "id": "a.txt",
+      "excerpt": "hello lynx sample",
+      "locator": { "path": "a.txt", "chunk_index": 0 },
+      "score": 0.8,
+      "distance": 0.25,
+      "chunk_index": 0
+    }
+  ]
+}
+```
+
+`score` = `1 / (1 + distance)` (L2 do sqlite-vec; maior = mais perto). `parent_id` sai do JSON quando é nulo. O manifesto de índice (embedder, fingerprint) está em [`docs/ops/QUERY_AND_INDEX_MANIFEST.md`](docs/ops/QUERY_AND_INDEX_MANIFEST.md).
+
+| Caso | Modo | stdout | stderr | exit |
+|---|---|---|---|---|
+| KNN ok | `--query` | envelope `kind: lynx_query_hits` | `lynx: query mode embedder=… db=… top_k=…` | 0 |
+| `--query` vazio ou só espaços | `--query` | vazio | `lynx: fatal: --query must be non-empty` | 1 |
+| Arquivo `--db` não existe (diretório pai existe) | `--query` | vazio | `lynx: fatal: missing_index_manifest` — `open` cria o arquivo e a consulta recusa índice sem manifesto | 1 |
+| Diretório de `--db` não existe | `--query` ou index | vazio | `lynx: fatal: open db: …` | 1 |
+| Embedder ou hash de pesos diverge do manifesto | `--query` | vazio | `lynx: fatal: stale_index:embedder_mismatch:…` ou `stale_index:weights_sha256_mismatch:…` | 1 |
+| Record acima de `--max-record-bytes` (default 8 MiB) | index | vazio | `lynx: skip (record too large: N bytes > M)` por linha. Sem exit próprio: a linha é pulada | 2 se nenhuma linha foi aceita; 0 se outra linha gravou |
+| Nenhuma linha aceita (`excerpt` + `id`/`path`; Quati exige `EXCERPT_OK`) | index | vazio | `lynx: no accepted records …` | 2 |
+| Linhas aceitas, nenhuma gravada | index | vazio | `lynx: done accepted=N stored=0` | 3 |
+
+`--allow-stale-index` troca a recusa `stale_index` por `lynx: WARN stale_index:…` e segue (exit 0 se o KNN rodar).
+
+## Ameaça do store
+
+Quem copia `lynx.db` leva o mapa semântico dos excertos **e o texto** (`documents.excerpt`), mais o vetor. O MiniLM não redige. Redação acontece antes, no Keen Platypus, no Quati ou no Boar — não neste binário. O `open` cria o arquivo com o umask do processo; o Lynx não aperta permissão. Não commitar o db (`.gitignore` já cobre `*.db` / `*.sqlite`). Trate o arquivo como dado sensível no disco.
 
 ## Gate local
 

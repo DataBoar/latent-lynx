@@ -39,7 +39,8 @@ struct Cli {
     #[arg(long)]
     model_dir: Option<PathBuf>,
 
-    /// Query text for KNN search (skips indexing; prints JSON hits on stdout).
+    /// Query text for KNN search (skips indexing). Stdout is one JSON object:
+    /// `{"contract_version":"1.0.0","kind":"lynx_query_hits","hits":[...]}`.
     #[arg(long)]
     query: Option<String>,
 
