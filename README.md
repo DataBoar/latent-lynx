@@ -96,5 +96,9 @@ scripts/check-all.sh --security-only  # só o tier de segurança
 
 Contrato de saída: **exit 0** = tudo verificado, sem falha · **exit 1** = achou problema real · **exit 2** = ferramenta ausente, cobertura incompleta (**não** é aprovação).
 
+## Documentação
+
+- Onboarding guiado: [`docs/onboarding.md`](docs/onboarding.md) · [`docs/onboarding.pt_BR.md`](docs/onboarding.pt_BR.md)
+
 ## Origem
 Ideia proposta pela **Gemini** (análise de export RAG do quati) → ground-truth verificado por **Claude Code** (campo `.jsonl` = `excerpt` confirmado no `inv.ps1`; `rust-bert`→`candle` corrigido) → decidido pelo **operador** (HITL). Padrão **A.I.I.D.C.O.B.P.P.**: cada modelo pega um detalhe distinto.
