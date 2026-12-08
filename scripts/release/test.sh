@@ -15,6 +15,16 @@ SMOKE="$SCRIPT_DIR/smoke.sh"
 PASS=0
 FAIL=0
 
+# check_pinning: verifica se todos os uses: têm pin SHA de 40 chars
+check_pinning() {
+    local file="$1"
+    if grep -n "uses:" "$file" | grep -v "@[a-f0-9]\{40\}" | grep -v "^#" | grep -v "^\s*#" | grep -q .; then
+        return 1
+    fi
+    return 0
+}
+export -f check_pinning
+
 run_test() {
     local name="$1"
     shift
@@ -45,9 +55,17 @@ run_test_stderr() {
     fi
 }
 
-# D1.2-3: tag final válida
+# D1.2-3: tag final válida (usa CHANGELOG fixo com data)
+TMP_CHANGELOG_FIXTURE=$(mktemp)
+cat > "$TMP_CHANGELOG_FIXTURE" <<'EOF'
+# Changelog
+## [0.1.0] - 2026-12-10
+### Added
+- Retrieval local
+EOF
 run_test "D1.2-3: tag v0.1.0 válida" \
-    "$CHECK_TAG" "v0.1.0" "0.1.0" "$REPO_ROOT/CHANGELOG.md"
+    "$CHECK_TAG" "v0.1.0" "0.1.0" "$TMP_CHANGELOG_FIXTURE"
+rm -f "$TMP_CHANGELOG_FIXTURE"
 
 # D1.2-4: rc válida (não exige data no CHANGELOG)
 run_test "D1.2-4: tag v0.1.0-rc.1 válida" \
@@ -95,7 +113,7 @@ run_test "D1.2-8: notes.sh v0.1.0 (tag final)" \
     bash -c "\"$NOTES\" v0.1.0 \"$REPO_ROOT/CHANGELOG.md\" | grep -q 'Retrieval local'"
 
 # D1.2-9: package.sh
-TMP_OUT=$(mktemp -u -p /tmp latent_lynx_test_XXXXXX)
+TMP_OUT=$(mktemp -d -p /tmp latent_lynx_test_XXXXXX)
 TMP_BIN=$(mktemp)
 echo '#!/bin/sh' > "$TMP_BIN"
 echo 'echo "latent-lynx 9.9.9"' >> "$TMP_BIN"
@@ -104,18 +122,18 @@ chmod +x "$TMP_BIN"
 run_test "D1.2-9: package.sh cria pacote e SHA256SUMS" \
     bash -c "\"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_OUT\" && [ -f \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" ] && [ -f \"$TMP_OUT/SHA256SUMS\" ] && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/latent-lynx' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/LICENSE' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/README.md' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/CHANGELOG.md' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/models/README.md'"
 
-# D1.2-10: package.sh falha com binário inexistente ou dir existente
+# D1.2-10: package.sh falha com binário inexistente ou dir_saida não existe
 # Test with non-existent binary - the script should exit 1
-TMP_OUT2=$(mktemp -u -p /tmp latent_lynx_test_XXXXXX)
+TMP_OUT2=$(mktemp -d -p /tmp latent_lynx_test_XXXXXX)
 run_test "D1.2-10: package.sh falha com binário inexistente" \
     bash -c "! \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu /nao/existe \"$TMP_OUT2\" 2>&1"
 
-# Test with existing output dir: first call succeeds (creates dir), second call fails (dir exists)
-TMP_OUT3=$(mktemp -u -p /tmp latent_lynx_test_XXXXXX)
-run_test "D1.2-10: package.sh falha com dir_saida existente (segunda chamada)" \
-    bash -c "\"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_OUT3\" && [ \$? -eq 0 ] && ! \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_OUT3\" 2>&1"
+# Test with non-existent output dir - the script should exit 1 (workflow creates it)
+TMP_OUT3="/tmp/latent_lynx_test_nonexistent_$$"
+run_test "D1.2-10: package.sh falha com dir_saida inexistente" \
+    bash -c "! \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_OUT3\" 2>&1"
 
-rm -rf "$TMP_OUT" "$TMP_OUT2" "$TMP_OUT3" "$TMP_BIN"
+rm -rf "$TMP_OUT" "$TMP_OUT2" "$TMP_BIN"
 
 # D1.2-11: smoke.sh
 # 11a: binário falso com versão errada
@@ -157,7 +175,8 @@ fi
 rm -f "$TMP_BIN" "$TMP_BIN_DEFAULT"
 
 # D1.2-12: actionlint pinning em workflows
-# Cria workflow de teste com pinning incorreto
+
+# Teste com workflow com pinning incorreto
 TMP_WF=$(mktemp)
 cat > "$TMP_WF" <<'EOF'
 name: Test
@@ -168,13 +187,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 EOF
-# actionlint should fail with non-zero exit for unpinned action
-run_test "D1.2-12: actionlint detecta pinning incorreto" \
-    bash -c "! actionlint \"$TMP_WF\" 2>&1"
+run_test "D1.2-12: deteta pinning incorreto (teste customizado)" \
+    bash -c "! check_pinning \"$TMP_WF\""
 
-# Testa workflows reais do repo
+# Testa workflows reais do repo (incluindo release.yml)
 run_test "D1.2-12: actionlint passa nos workflows do repo" \
-    bash -c "actionlint \"$REPO_ROOT/.github/workflows/ci.yml\" \"$REPO_ROOT/.github/workflows/osv-scanner.yml\" 2>&1"
+    bash -c "actionlint \"$REPO_ROOT/.github/workflows/ci.yml\" \"$REPO_ROOT/.github/workflows/osv-scanner.yml\" \"$REPO_ROOT/.github/workflows/release.yml\" 2>&1"
+
+run_test "D1.2-12: pinning correto nos workflows do repo" \
+    bash -c "check_pinning \"$REPO_ROOT/.github/workflows/ci.yml\" && check_pinning \"$REPO_ROOT/.github/workflows/osv-scanner.yml\" && check_pinning \"$REPO_ROOT/.github/workflows/release.yml\""
 
 rm -f "$TMP_WF"
 

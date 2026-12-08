@@ -27,14 +27,31 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout (fetch all history for ancestry check)
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      - name: Extract version from Cargo.toml
+        id: cargo_version
+        run: |
+          VERSION=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Validate tag (format, version, ancestry, CHANGELOG)
+        id: check_tag
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          CARGO_VERSION: ${{ steps.cargo_version.outputs.version }}
+        run: |
+          TAG_VERSION=$(scripts/release/check-tag.sh "${GITHUB_REF_NAME}" "${CARGO_VERSION}" CHANGELOG.md)
+          echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check tag commit is ancestor of origin/main
+        run: |
+          git merge-base --is-ancestor "${GITHUB_SHA}" origin/main
 
       - name: Install Rust toolchain
         run: |
@@ -50,18 +67,6 @@ jobs:
         run: |
           rustup run "${RUST_TOOLCHAIN}" cargo build --release --locked --features candle --target "${TARGET}"
 
-      - name: Extract version from Cargo.toml
-        id: cargo_version
-        run: |
-          VERSION=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Validate tag
-        id: check_tag
-        run: |
-          TAG_VERSION=$(scripts/release/check-tag.sh "${GITHUB_REF_NAME}" "${{ steps.cargo_version.outputs.version }}" CHANGELOG.md)
-          echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
-
       - name: Generate release notes
         id: notes
         run: |
@@ -70,8 +75,10 @@ jobs:
           echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test binary
+        env:
+          TAG_VERSION: ${{ steps.check_tag.outputs.tag_version }}
         run: |
-          scripts/release/smoke.sh "target/${TARGET}/release/latent-lynx" "${{ steps.check_tag.outputs.tag_version }}"
+          scripts/release/smoke.sh "target/${TARGET}/release/latent-lynx" "${TAG_VERSION}"
 
       - name: Package artifacts
         id: package
@@ -82,19 +89,23 @@ jobs:
 
       - name: Create GitHub Release
         env:
+          GH_TOKEN: ${{ github.token }}
           IS_PRERELEASE: ${{ contains(github.ref_name, '-rc.') }}
+          TAG_VERSION: ${{ steps.check_tag.outputs.tag_version }}
+          DIST_DIR: ${{ steps.package.outputs.dist_dir }}
+          NOTES_FILE: ${{ steps.notes.outputs.notes_file }}
         run: |
           if [ "$IS_PRERELEASE" = "true" ]; then
             gh release create "${GITHUB_REF_NAME}" \
               --verify-tag \
               --title "${GITHUB_REF_NAME}" \
-              --notes-file "${{ steps.notes.outputs.notes_file }}" \
+              --notes-file "${NOTES_FILE}" \
               --prerelease --latest=false \
-              "${{ steps.package.outputs.dist_dir }}"/*
+              "${DIST_DIR}"/*
           else
             gh release create "${GITHUB_REF_NAME}" \
               --verify-tag \
               --title "${GITHUB_REF_NAME}" \
-              --notes-file "${{ steps.notes.outputs.notes_file }}" \
-              "${{ steps.package.outputs.dist_dir }}"/*
+              --notes-file "${NOTES_FILE}" \
+              "${DIST_DIR}"/*
           fi

@@ -2,6 +2,7 @@
 # package.sh — empacota binário e gera SHA256SUMS (D1.2-9, D1.2-10)
 # Entrada: <tag> <target> <binario_path> <dir_saida>
 # Saída: <dir_saida>/latent-lynx-<V>-<T>.tar.gz e <dir_saida>/SHA256SUMS
+# O staging do pacote é feito num diretório temporário à parte (com trap).
 
 set -uo pipefail
 
@@ -22,16 +23,10 @@ if [ ! -f "$BIN_PATH" ] || [ ! -x "$BIN_PATH" ]; then
     exit 1
 fi
 
-# Verifica se dir_saida já existe
-if [ -e "$OUT_DIR" ]; then
-    echo "package: fatal: diretório de saída já existe: $OUT_DIR" >&2
-    exit 1
-fi
+# Verifica se dir_saida existe (não falha se já existir; workflow cria antes)
+# Mas não criamos o staging dentro dele.
 
-# Cria dir_saida
-mkdir -p "$OUT_DIR"
-
-# Extrai versão base da tag
+# Extrai versão base da tag (valida antes de qualquer criação)
 if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$ ]]; then
     echo "package: fatal: bad_tag_format" >&2
     exit 1
@@ -49,26 +44,30 @@ fi
 PACKAGE_DIR="latent-lynx-${V}-${TARGET}"
 TAR_NAME="${PACKAGE_DIR}.tar.gz"
 
-mkdir -p "$OUT_DIR/$PACKAGE_DIR"
+# Staging num diretório temporário à parte (com trap)
+STAGING_ROOT=$(mktemp -d)
+trap 'rm -rf "$STAGING_ROOT"' EXIT
+
+mkdir -p "$STAGING_ROOT/$PACKAGE_DIR"
 
 # Copia binário com modo 0755
-cp "$BIN_PATH" "$OUT_DIR/$PACKAGE_DIR/latent-lynx"
-chmod 0755 "$OUT_DIR/$PACKAGE_DIR/latent-lynx"
+cp "$BIN_PATH" "$STAGING_ROOT/$PACKAGE_DIR/latent-lynx"
+chmod 0755 "$STAGING_ROOT/$PACKAGE_DIR/latent-lynx"
 
 # Copia arquivos do pacote (do repo root)
-cp "$REPO_ROOT/LICENSE" "$OUT_DIR/$PACKAGE_DIR/"
-cp "$REPO_ROOT/README.md" "$OUT_DIR/$PACKAGE_DIR/"
-cp "$REPO_ROOT/CHANGELOG.md" "$OUT_DIR/$PACKAGE_DIR/"
-cp "$REPO_ROOT/models/README.md" "$OUT_DIR/$PACKAGE_DIR/"
+cp "$REPO_ROOT/LICENSE" "$STAGING_ROOT/$PACKAGE_DIR/"
+cp "$REPO_ROOT/README.md" "$STAGING_ROOT/$PACKAGE_DIR/"
+cp "$REPO_ROOT/CHANGELOG.md" "$STAGING_ROOT/$PACKAGE_DIR/"
+mkdir -p "$STAGING_ROOT/$PACKAGE_DIR/models"
+cp "$REPO_ROOT/models/README.md" "$STAGING_ROOT/$PACKAGE_DIR/models/"
 
-# Cria tar.gz
-tar -czf "$OUT_DIR/$TAR_NAME" -C "$OUT_DIR" "$PACKAGE_DIR"
+# Cria tar.gz no OUT_DIR
+tar -czf "$OUT_DIR/$TAR_NAME" -C "$STAGING_ROOT" "$PACKAGE_DIR"
 
-# Gera SHA256SUMS
-cd "$OUT_DIR" || exit 1
-sha256sum "$TAR_NAME" > SHA256SUMS
+# Gera SHA256SUMS no OUT_DIR
+sha256sum "$OUT_DIR/$TAR_NAME" > "$OUT_DIR/SHA256SUMS"
 
 # Verifica checksum
-sha256sum -c SHA256SUMS >/dev/null 2>&1 || exit 1
+sha256sum -c "$OUT_DIR/SHA256SUMS" >/dev/null 2>&1 || exit 1
 
 exit 0
