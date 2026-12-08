@@ -15,7 +15,7 @@
 #
 # Uso: scripts/check-all.sh [--skip-security | --security-only]
 set -uo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$REPO_ROOT"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$REPO_ROOT" || exit
 SKIP_SEC=0; SEC_ONLY=0
 for a in "$@"; do case "$a" in
   --skip-security) SKIP_SEC=1 ;; --security-only) SEC_ONLY=1 ;;
@@ -43,8 +43,10 @@ if [ "$SEC_ONLY" -eq 0 ]; then
   echo "=== check-all: tier Rust ===" >&2
   _run "cargo fmt --check" cargo fmt --all -- --check
   _run "cargo check"       cargo check --all-targets --locked
+  _run "cargo check (candle)" cargo check --all-targets --features candle --locked
   _run "cargo test"        cargo test --all-targets --locked
   _run "cargo clippy"      cargo clippy --all-targets --locked -- -D warnings
+  _run "cargo clippy (candle)" cargo clippy --all-targets --features candle --locked -- -D warnings
   _need cargo-audit && _run "cargo audit" cargo audit
   if [ -f deny.toml ]; then
     _need cargo-deny && _run "cargo deny" cargo deny check advisories bans licenses sources
