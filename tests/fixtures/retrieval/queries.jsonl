@@ -1,0 +1,56 @@
+{"qid": "q001", "fatia": "pt-pt", "texto": "Qual sistema de arquivos o T14 usa e como estão organizados os subvolumes?", "relevantes": ["r001"], "origem": "issue-56"}
+{"qid": "q002", "fatia": "pt-pt", "texto": "Como funciona a retenção de snapshots btrfs no laptop principal?", "relevantes": ["r003"], "origem": null}
+{"qid": "q003", "fatia": "pt-pt", "texto": "Onde fica o arquivo de troca e que compressão ele usa?", "relevantes": ["r004"], "origem": null}
+{"qid": "q004", "fatia": "pt-pt", "texto": "Quanto espaço livre resta no NVMe após containers e caches?", "relevantes": ["r005"], "origem": null}
+{"qid": "q005", "fatia": "pt-pt", "texto": "Qual script monitora o espaço não alocado no btrfs e qual o limite?", "relevantes": ["r013"], "origem": null}
+{"qid": "q006", "fatia": "pt-pt", "texto": "Como o home do usuário é gerenciado e qual a quota aplicada?", "relevantes": ["r014"], "origem": null}
+{"qid": "q007", "fatia": "pt-pt", "texto": "Que compressão o kernel 6.8 habilita por padrão no btrfs?", "relevantes": ["r015"], "origem": null}
+{"qid": "q008", "fatia": "pt-pt", "texto": "Como o git assina commits na máquina de desenvolvimento?", "relevantes": ["r016"], "origem": null}
+{"qid": "q009", "fatia": "pt-pt", "texto": "Qual o padrão de branch para tarefas e a ordem dos commits?", "relevantes": ["r018"], "origem": null}
+{"qid": "q010", "fatia": "pt-pt", "texto": "O que o hook de worktree impede e como se isola o trabalho?", "relevantes": ["r019"], "origem": null}
+{"qid": "q011", "fatia": "pt-pt", "texto": "Quantas tentativas são permitidas para falhas transitórias no CI?", "relevantes": ["r020"], "origem": null}
+{"qid": "q012", "fatia": "pt-pt", "texto": "Por que PRs micro de um mesmo tema esgotam a cota de Actions?", "relevantes": ["r033"], "origem": null}
+{"qid": "q013", "fatia": "pt-pt", "texto": "Qual a licença do projeto e dos modelos de embedding suportados?", "relevantes": ["r037"], "origem": null}
+{"qid": "q014", "fatia": "pt-pt", "texto": "Como o sha256 dos pesos identifica o bundle no registro de modelos?", "relevantes": ["r040"], "origem": null}
+{"qid": "q015", "fatia": "pt-pt", "texto": "O que acontece ao consultar um índice com modelo diferente do gravado?", "relevantes": ["r044"], "origem": null}
+{"qid": "q016", "fatia": "pt-pt", "texto": "Como a indexação reage a um banco de outro modelo sem flag de contorno?", "relevantes": ["r045"], "origem": null}
+{"qid": "q017", "fatia": "pt-pt", "texto": "Qual a regra de escolha entre modelos elegíveis na suíte de retrieval?", "relevantes": ["r052"], "origem": null}
+{"qid": "q018", "fatia": "pt-pt", "texto": "Quantos registros tem o corpus e qual a divisão por idioma?", "relevantes": ["r053"], "origem": null}
+{"qid": "q019", "fatia": "pt-pt", "texto": "O que define vizinhos difíceis no corpus da suíte de retrieval?", "relevantes": ["r054"], "origem": null}
+{"qid": "q020", "fatia": "pt-pt", "texto": "Quando o corpus e as consultas ficam congelados na suíte?", "relevantes": ["r057"], "origem": null}
+{"qid": "q021", "fatia": "en-pt", "texto": "What filesystem does the T14 use and how are subvolumes organized?", "relevantes": ["r001"], "origem": "issue-56"}
+{"qid": "q022", "fatia": "en-pt", "texto": "How does btrfs snapshot retention work on the main laptop?", "relevantes": ["r003"], "origem": "issue-56"}
+{"qid": "q023", "fatia": "en-pt", "texto": "Where is the swap file located and what compression does it use?", "relevantes": ["r004"], "origem": "issue-56"}
+{"qid": "q024", "fatia": "en-pt", "texto": "How much free space remains on the NVMe after containers and caches?", "relevantes": ["r005"], "origem": null}
+{"qid": "q025", "fatia": "en-pt", "texto": "Which script monitors unallocated btrfs space and what is the threshold?", "relevantes": ["r013"], "origem": null}
+{"qid": "q026", "fatia": "en-pt", "texto": "How is the user home managed and what quota is applied?", "relevantes": ["r014"], "origem": null}
+{"qid": "q027", "fatia": "en-pt", "texto": "What compression does kernel 6.8 enable by default on btrfs?", "relevantes": ["r015"], "origem": null}
+{"qid": "q028", "fatia": "en-pt", "texto": "How does git sign commits on the development machine?", "relevantes": ["r016"], "origem": null}
+{"qid": "q029", "fatia": "en-pt", "texto": "What is the branch pattern for tasks and the commit order?", "relevantes": ["r018"], "origem": null}
+{"qid": "q030", "fatia": "en-pt", "texto": "What does the worktree hook block and how is work isolated?", "relevantes": ["r019"], "origem": null}
+{"qid": "q031", "fatia": "en-pt", "texto": "How many attempts are allowed for transient CI failures?", "relevantes": ["r020"], "origem": null}
+{"qid": "q032", "fatia": "en-pt", "texto": "Why do micro PRs of a single theme exhaust the Actions quota?", "relevantes": ["r033"], "origem": null}
+{"qid": "q033", "fatia": "en-pt", "texto": "What is the project license and the licenses of supported embedding models?", "relevantes": ["r037"], "origem": null}
+{"qid": "q034", "fatia": "en-pt", "texto": "How does the weights sha256 identify the bundle in the model registry?", "relevantes": ["r040"], "origem": null}
+{"qid": "q035", "fatia": "en-pt", "texto": "What happens when querying an index with a different model than recorded?", "relevantes": ["r044"], "origem": null}
+{"qid": "q036", "fatia": "en-pt", "texto": "How does indexing react to a database of another model without bypass flag?", "relevantes": ["r045"], "origem": null}
+{"qid": "q037", "fatia": "en-pt", "texto": "What is the selection rule among eligible models in the retrieval suite?", "relevantes": ["r052"], "origem": null}
+{"qid": "q038", "fatia": "en-pt", "texto": "How many records does the corpus have and what is the language split?", "relevantes": ["r053"], "origem": null}
+{"qid": "q039", "fatia": "en-pt", "texto": "What defines hard neighbours in the retrieval suite corpus?", "relevantes": ["r054"], "origem": null}
+{"qid": "q040", "fatia": "en-pt", "texto": "When do the corpus and queries freeze in the retrieval suite?", "relevantes": ["r057"], "origem": null}
+{"qid": "q041", "fatia": "en-en", "texto": "What filesystem does the T14 use and how are subvolumes organized?", "relevantes": ["r061"], "origem": null}
+{"qid": "q042", "fatia": "en-en", "texto": "How does btrfs snapshot retention work on the main laptop?", "relevantes": ["r063"], "origem": null}
+{"qid": "q043", "fatia": "en-en", "texto": "Where is the swap file located and what compression does it use?", "relevantes": ["r064"], "origem": null}
+{"qid": "q044", "fatia": "en-en", "texto": "How much free space remains on the NVMe after containers and caches?", "relevantes": ["r065"], "origem": null}
+{"qid": "q045", "fatia": "en-en", "texto": "Which script monitors unallocated btrfs space and what is the threshold?", "relevantes": ["r073"], "origem": null}
+{"qid": "q046", "fatia": "en-en", "texto": "How is the user home managed and what quota is applied?", "relevantes": ["r074"], "origem": null}
+{"qid": "q047", "fatia": "en-en", "texto": "What compression does kernel 6.8 enable by default on btrfs?", "relevantes": ["r075"], "origem": null}
+{"qid": "q048", "fatia": "en-en", "texto": "How does git sign commits on the development machine?", "relevantes": ["r076"], "origem": null}
+{"qid": "q049", "fatia": "en-en", "texto": "What is the branch pattern for tasks and the commit order?", "relevantes": ["r078"], "origem": null}
+{"qid": "q050", "fatia": "en-en", "texto": "What does the worktree hook block and how is work isolated?", "relevantes": ["r079"], "origem": null}
+{"qid": "q051", "fatia": "en-en", "texto": "How many attempts are allowed for transient CI failures?", "relevantes": ["r080"], "origem": null}
+{"qid": "q052", "fatia": "en-en", "texto": "Why do micro PRs of a single theme exhaust the Actions quota?", "relevantes": ["r033"], "origem": null}
+{"qid": "q053", "fatia": "en-en", "texto": "What is the project license and the licenses of supported embedding models?", "relevantes": ["r037"], "origem": null}
+{"qid": "q054", "fatia": "en-en", "texto": "How does the weights sha256 identify the bundle in the model registry?", "relevantes": ["r040"], "origem": null}
+{"qid": "q055", "fatia": "en-en", "texto": "What happens when querying an index with a different model than recorded?", "relevantes": ["r044"], "origem": null}
+{"qid": "q056", "fatia": "en-en", "texto": "How does indexing react to a database of another model without bypass flag?", "relevantes": ["r045"], "origem": null}

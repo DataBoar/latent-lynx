@@ -1,0 +1,15 @@
+{
+  "suite_version": 1,
+  "corpus_sha256": "664840354c0070ed7071e06a8b32b8884e1711baa362f8635a548e81085e533a",
+  "queries_sha256": "231f3ac50b38351fe79bfc262fc322746d456efd718062500d5f90fc76769a73",
+  "baseline": "candle-minilm-l6-v2",
+  "escolhido": null,
+  "modelos": {
+    "candle-minilm-l6-v2": {
+      "pt-pt": {"n": 20, "recall_at_1": 0.0, "recall_at_5": 0.0, "mrr_at_10": 0.0},
+      "en-pt": {"n": 20, "recall_at_1": 0.0, "recall_at_5": 0.0, "mrr_at_10": 0.0},
+      "en-en": {"n": 16, "recall_at_1": 0.0, "recall_at_5": 0.0, "mrr_at_10": 0.0},
+      "issue56_rank": {"q001": null, "q021": null, "q022": null, "q023": null}
+    }
+  }
+}
