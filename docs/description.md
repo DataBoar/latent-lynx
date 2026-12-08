@@ -29,3 +29,4 @@ O usuário, que neste projeto faz o papel de cliente, aprovou o plano no chat em
 
 - **Pa:** a suíte de retrieval da M5.1 (#56) pode usar as notas reais do operador: sim ("Claro q pode usar minhas notas reais", pelo usuário, no chat, 2026-12-08).
 - **Pc:** a 2ª fatia da suíte NÃO usa notas privadas do operador (vault ou memória), porque o repo é público; usa texto pt-BR público (ex.: `*.pt_BR.md` de DataBoar/data-boar e FabioLeitao/hitl-review-graph) com atribuição e licença conferidas, ou texto sintético (pelo usuário, via Owl, 2026-12-08).
+- **Pd:** M5.1 fecha sem trocar o modelo padrão; README recomenda o e5 para pt-BR com a tabela medida; q021 vai para a M5.2 (#60); lint-here 0 antes do PR; lacunas de truncamento e pooling registradas (pelo usuário, via Owl, 2026-12-08).
