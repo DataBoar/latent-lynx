@@ -1,1 +1,2 @@
+- [Aceitação Rust caixa-preta](aceitacao_rust_caixa_preta.md) — embedder mock explícito, cfg candle, stale_index inalcançável, limite conta newline
 - [Aceitação Rust com pesos](aceitacao_rust_pesos.md) — should_panic+pendente, required-features candle, ler o SQLite gravado, coleta tolerante, cache do sha
