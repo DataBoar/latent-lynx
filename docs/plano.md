@@ -32,17 +32,19 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 | R11 | Registro fora do contrato é rejeitado com erro claro, sem panic, e o limite de tamanho por registro (CWE-400) é mantido | Não funcional | M3 |
 | R12 | O Lynx emite o handshake-digest do SDK (64-hex) que o Tortoise usa para selar a anotação, determinístico para a mesma entrada | Funcional | M3 |
 | R13 | Toda feature nova tem o seu `docs/PLAN_*.md` | Não funcional | M3, M4 |
+| R15 | O scan de dependências (OSV) fica verde sem ignorar avisos com correção disponível | Não funcional | F0 |
 | R14 | Relatório da avaliação do Squirrel com a medição do KNN sobre locators, o modelo de ameaça para locators com formato de PII e a recomendação sobre índice por tipo de corpus | Funcional | M4 |
 
 ## Timeline de tarefas
 
 ### F0: fundação do fluxo
 - **F0.1** `docs/operacao.md` com o modo do projeto e a proteção do `main` conferida. *(gestão)*
+- **F0.2** Atualizar as dependências com aviso do OSV (`zip` 8.6.0→9.x, `libsqlite3-sys`, `serde_json`, `rustix`) até o OSV ficar verde sem afrouxar o `osv-scanner.toml`. *(R15; aberta pelo PM em 2026-12-07: o OSV falhou no PR #30 por avisos novos sobre o `Cargo.lock` do `main`)*
 
 ### M1: versão 0.1.0 (issue #26)
 - **M1.1** Conferir o README e o CHANGELOG contra o código; ajustar a seção "v0.1 scope" e as 4 ressalvas. *(R1)*
 - **M1.2** Release CI mínimo: workflow na tag que gera o binário e os checksums, com Actions pinadas por SHA. *(R4, R5)*
-- **M1.3** Conferir a versão no `Cargo.toml`/`Cargo.lock`, gate local verde (`scripts/check-all.sh` com `LYNX_MODEL_DIR`), tag `v0.1.0` assinada e GitHub Release (builder). *(R2, R3; depende de M1.1 e M1.2; depende de P1)*
+- **M1.3** *(depende de F0.2)* Conferir a versão no `Cargo.toml`/`Cargo.lock`, gate local verde (`scripts/check-all.sh` com `LYNX_MODEL_DIR`), tag `v0.1.0` assinada e GitHub Release (builder). *(R2, R3; depende de M1.1 e M1.2; depende de P1)*
 
 ### M2: SBOMs e procedência (issue #21)
 - **M2.1** Aceitar o ADR-0003 (decisão do usuário). *(depende de P2)*
@@ -60,6 +62,11 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 - **M4.1** Spike: medir o KNN sobre locators, levantar o modelo de ameaça dos locators com formato de PII e decidir sobre o índice por tipo de corpus; entrega em `docs/PLAN_SQUIRREL_CONSUMER_EVAL.md`. *(R13, R14)*
 
 ## Testes por módulo
+
+### F0
+| ID | Teste | Resultado esperado | Requisito |
+|---|---|---|---|
+| T0.1 | Rodar o OSV no `main` depois da F0.2 | Sem aviso com correção disponível; build e testes verdes | R15 |
 
 ### M1
 | ID | Teste | Resultado esperado | Requisito |

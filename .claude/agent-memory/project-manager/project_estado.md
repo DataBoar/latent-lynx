@@ -9,6 +9,7 @@ Plano criado em 2026-12-07 a partir das issues #20, #21, #25 e #26. Neste projet
 - Plano APROVADO pelo operador em 2026-12-07 (PDF `docs/visao-projeto-2026-12-07.pdf`). O operador mandou mesclar com `merge-green DataBoar/latent-lynx#<n>`.
 - `docs/operacao.md`: modo autônomo; o `main` exige PR e commit assinado (o PM assina com a chave SSH configurada no git).
 - Perguntas P1 a P3 em aberto (estão no plano), sem formulário: o operador responde no chat.
+- Tarefas publicadas em 2026-12-07: F0.1 #31, F0.2 #32, M1.1-M1.3 #33-#35, M2.1-M2.5 #36-#40, M3.1-M3.3 #41-#43, M4.1 #44. A F0.2 (OSV vermelho por avisos novos no Cargo.lock) bloqueia todo PR.
 
 **Why:** o repositório não estava no fluxo do time. As issues antigas foram abertas por auditores.
 **How to apply:** na aprovação, publicar as tarefas (skill `publicar-tarefas`) ligando cada uma às issues existentes, sem duplicá-las.
