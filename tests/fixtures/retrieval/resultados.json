@@ -5,6 +5,58 @@
   "baseline": "candle-minilm-l6-v2",
   "escolhido": null,
   "modelos": {
+    "candle-multilingual-e5-small": {
+      "pt-pt": {
+        "n": 20,
+        "recall@1": 0.8,
+        "recall@5": 0.85,
+        "mrr@10": 0.8451388888888889
+      },
+      "en-pt": {
+        "n": 20,
+        "recall@1": 0.15,
+        "recall@5": 0.85,
+        "mrr@10": 0.45
+      },
+      "en-en": {
+        "n": 16,
+        "recall@1": 0.8125,
+        "recall@5": 0.9375,
+        "mrr@10": 0.875
+      },
+      "issue56_rank": {
+        "q022": 3,
+        "q021": 6,
+        "q001": 1,
+        "q023": 3
+      }
+    },
+    "candle-paraphrase-multilingual-minilm-l12-v2": {
+      "pt-pt": {
+        "n": 20,
+        "recall@1": 0.65,
+        "recall@5": 0.85,
+        "mrr@10": 0.7416666666666667
+      },
+      "en-pt": {
+        "n": 20,
+        "recall@1": 0.55,
+        "recall@5": 0.95,
+        "mrr@10": 0.7141666666666666
+      },
+      "en-en": {
+        "n": 16,
+        "recall@1": 0.5,
+        "recall@5": 1.0,
+        "mrr@10": 0.7239583333333334
+      },
+      "issue56_rank": {
+        "q001": 4,
+        "q021": 5,
+        "q023": 2,
+        "q022": 2
+      }
+    },
     "candle-minilm-l6-v2": {
       "pt-pt": {
         "n": 20,
@@ -25,8 +77,8 @@
         "mrr@10": 0.875
       },
       "issue56_rank": {
-        "q022": 9,
         "q021": 7,
+        "q022": 9,
         "q001": null,
         "q023": 2
       }

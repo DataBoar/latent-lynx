@@ -33,6 +33,9 @@ fn retrieval_suite_reproduces_recorded_numbers() {
 
     let report_path = std::env::var("LYNX_RETRIEVAL_REPORT").ok();
 
+    // Collect all metrics first
+    let mut all_metrics = std::collections::HashMap::new();
+
     for dir in &dirs {
         // Identify model by embedder.name() (registry will be implemented in D5.1-6)
         let embedder = make_embedder("candle", Some(dir))
@@ -42,26 +45,22 @@ fn retrieval_suite_reproduces_recorded_numbers() {
         let rankings = run_executor(dir, &queries, &corpus);
         let metrics = compute_all_metrics(&queries, &rankings);
 
-        if let Some(ref report_path) = report_path {
-            // Write mode: update resultados.json with measured baseline
-            let mut updated = resultados.clone();
-            updated.modelos.insert(model_name.clone(), metrics.clone());
-            // Keep baseline and sha256, set escolhido to null
-            updated.escolhido = None;
-            let json = serde_json::to_string_pretty(&updated).expect("serialize resultados");
-            std::fs::write(report_path, json).expect("write report");
-            eprintln!("retrieval_suite report written to {}", report_path);
-        } else {
-            // Verify mode: compare against recorded numbers
-            if !resultados.modelos.contains_key(&model_name) {
+        all_metrics.insert(model_name, metrics.clone());
+
+        if report_path.is_none() {
+            // Verify mode: compare against recorded numbers immediately
+            if !resultados
+                .modelos
+                .contains_key(&embedder.name().to_string())
+            {
                 panic!(
                     "no recorded results for {} (dir: {})",
-                    model_name,
+                    embedder.name(),
                     dir.display()
                 );
             }
 
-            let recorded = &resultados.modelos[&model_name];
+            let recorded = &resultados.modelos[&embedder.name().to_string()];
 
             // Each metric within 1/n of recorded value
             let tolerance_pt = 1.0 / recorded.pt_pt.n as f64;
@@ -71,61 +70,77 @@ fn retrieval_suite_reproduces_recorded_numbers() {
             assert!(
                 (metrics.pt_pt.recall_at_1 - recorded.pt_pt.recall_at_1).abs() <= tolerance_pt,
                 "{}: pt-pt recall@1 diff > 1/n",
-                model_name
+                embedder.name()
             );
             assert!(
                 (metrics.pt_pt.recall_at_5 - recorded.pt_pt.recall_at_5).abs() <= tolerance_pt,
                 "{}: pt-pt recall@5 diff > 1/n",
-                model_name
+                embedder.name()
             );
             assert!(
                 (metrics.pt_pt.mrr_at_10 - recorded.pt_pt.mrr_at_10).abs() <= tolerance_pt,
                 "{}: pt-pt mrr@10 diff > 1/n",
-                model_name
+                embedder.name()
             );
 
             assert!(
                 (metrics.en_pt.recall_at_1 - recorded.en_pt.recall_at_1).abs() <= tolerance_en_pt,
                 "{}: en-pt recall@1 diff > 1/n",
-                model_name
+                embedder.name()
             );
             assert!(
                 (metrics.en_pt.recall_at_5 - recorded.en_pt.recall_at_5).abs() <= tolerance_en_pt,
                 "{}: en-pt recall@5 diff > 1/n",
-                model_name
+                embedder.name()
             );
             assert!(
                 (metrics.en_pt.mrr_at_10 - recorded.en_pt.mrr_at_10).abs() <= tolerance_en_pt,
                 "{}: en-pt mrr@10 diff > 1/n",
-                model_name
+                embedder.name()
             );
 
             assert!(
                 (metrics.en_en.recall_at_1 - recorded.en_en.recall_at_1).abs() <= tolerance_en_en,
                 "{}: en-en recall@1 diff > 1/n",
-                model_name
+                embedder.name()
             );
             assert!(
                 (metrics.en_en.recall_at_5 - recorded.en_en.recall_at_5).abs() <= tolerance_en_en,
                 "{}: en-en recall@5 diff > 1/n",
-                model_name
+                embedder.name()
             );
             assert!(
                 (metrics.en_en.mrr_at_10 - recorded.en_en.mrr_at_10).abs() <= tolerance_en_en,
                 "{}: en-en mrr@10 diff > 1/n",
-                model_name
+                embedder.name()
             );
 
             // Issue-56 condition (top 3) matches recorded
             for (qid, recorded_rank) in &recorded.issue56_rank {
                 let measured_rank = metrics.issue56_rank.get(qid).cloned().flatten();
                 assert_eq!(
-                    measured_rank, *recorded_rank,
+                    measured_rank,
+                    *recorded_rank,
                     "{}: issue56_rank for {} differs: recorded {:?} vs measured {:?}",
-                    model_name, qid, recorded_rank, measured_rank
+                    embedder.name(),
+                    qid,
+                    recorded_rank,
+                    measured_rank
                 );
             }
         }
+    }
+
+    // Write report once after all models are measured
+    if let Some(ref report_path) = report_path {
+        let mut updated = resultados.clone();
+        for (model_name, metrics) in all_metrics {
+            updated.modelos.insert(model_name, metrics);
+        }
+        updated.escolhido = retrieval_comum::escolher(&updated);
+        let json = serde_json::to_string_pretty(&updated).expect("serialize resultados");
+        std::fs::write(report_path, json).expect("write report");
+        eprintln!("retrieval_suite report written to {}", report_path);
     }
 }
 
