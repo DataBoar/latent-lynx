@@ -1,0 +1,1 @@
+- [Cobertura dos gates](project_gates_cobertura.md): o CI e o check-all não compilam a feature `candle`; o plano vive em `origin/pm/plano-inicial`

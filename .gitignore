@@ -15,3 +15,7 @@
 # OS / editor
 .DS_Store
 *.swp
+
+# Pesos do modelo (locais, nunca no git) e saída local de scanner
+models/all-MiniLM-L6-v2/
+.source-aware/
