@@ -22,3 +22,4 @@ O usuário, que neste projeto faz o papel de cliente, aprovou o plano no chat em
 - **P4:** "NADA de MOCK": o binário publicado é o real, com `--features candle` e busca semântica. Não se gasta tempo publicando binário `mock`.
 - **P3:** o usuário não sabe o formato. O PM confere no keen-platypus como está o finding-set (#321) e se ele está na fila de plans ou de issues.
 - **P1:** sem resposta; vale a suposição.
+- **P3:** conferido pelo PM no keen-platypus (KP#321 aberto; schema `kp-finding.v1` existe no main do KP). A M3 parte desse schema.

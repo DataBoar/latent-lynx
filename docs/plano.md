@@ -110,6 +110,7 @@ Neste projeto, o "cliente" é o próprio operador (usuário).
 - **P2:** O ADR-0003 é aceito? **Resposta:** aceito (usuário, no chat, 2026-12-07). *Revisados: M2.1 vira só registrar a aceitação no ADR; M2.2-M2.5 sem `depende-do-cliente`.*
 - **P4:** O binário sai só `mock`? **Resposta:** não; "NADA de MOCK": publicar o binário real com `--features candle` (usuário, no chat, 2026-12-07). *Revisados: R3, M1.2 (o release CI compila e testa com `candle`), M1.3, M2.3 (o SBOM do binário cobre o `candle`), T1.3 e T1.5 (o binário da Release responde busca semântica com os pesos), M1.1 (o README não pode dizer que o binário publicado é só `mock`). F0.3 vira pré-requisito do M1.2.*
 
+- **P3:** O formato do finding-set ainda muda? **Resposta:** o usuário não sabia; o PM conferiu em 2026-12-07: o KP#321 (finding-set unificado e export pro Lynx) está aberto, sem PR nem milestone, mas o registro `kp-finding.v1` já existe no main do KP (`schemas/kp-finding.v1.schema.json`), com planos ligados (`PLAN_SECURITY_AUDIT_SKILL_LYNX_INTEGRATION.md`, `PLAN_KP_SHARED_FINDINGS_SARIF_GRC.md`, `DECISION_52-lynx-retrieval-history.md`). *Revisados: M3.1 desenha o ingest sobre registros `kp-finding.v1` em JSONL (o schema por registro), sem esperar o finding-set unificado; M3.2 fica bloqueada só se o schema mudar.*
+
 ### Em aberto
 - **P1:** O corte da 0.1.0 espera o `kp-lynx-query` estar no contrato 1.0.0? **Suposição:** não; a nota de lançamento registra isso como dependência do consumidor. *Dependem: M1.3, R3.*
-- **P3:** O formato do finding-set do KP#321 ainda vai mudar? *(o usuário não sabe; o PM confere no keen-platypus, 2026-12-07)* **Suposição:** sim, então a M3 começa pelo desenho do contrato (M3.1). *Dependem: M3.1, M3.2, T3.1 a T3.3.*
