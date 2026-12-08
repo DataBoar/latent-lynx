@@ -1,0 +1,1 @@
+- [Estado do plano](project_estado.md) — M1 a M4, aprovado em 2026-12-07, P1 a P3, commit pelo índice temporário

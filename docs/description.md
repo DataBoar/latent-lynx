@@ -1,0 +1,17 @@
+# Latent Lynx — descrição do projeto
+
+## 2026-12-07 — Descrição inicial (pelo usuário, no chat)
+
+O usuário pediu que o plano fosse montado a partir das issues abertas no GitHub e dos ADRs do repositório.
+
+- **O produto:** camada de vetorização e busca semântica local e air-gapped do ecossistema Data Boar (ADR-0000), em Rust, com MiniLM via `candle` e o store `sqlite-vec` (ADR-0001). Só recupera: não gera texto, não é LLM nem agente.
+- **#26:** corte da versão `v0.1.0`, com uma nota de escopo honesta.
+- **#21:** dois SBOMs CycloneDX e a procedência do build (ADR-0003, proposto).
+- **#25:** ingest do finding-set (JSONL) e emissão do handshake-digest do SDK para o selo Tortoise.
+- **#20:** avaliar o Sweeping Squirrel como segundo consumidor do ingest. É só avaliação, sem acoplamento.
+
+O entendimento, com 4 entregas (M1 a M4) e as suposições P1 a P3, foi aprovado pelo usuário no chat em 2026-12-07.
+
+## 2026-12-07 — Aprovação do plano
+
+O usuário, que neste projeto faz o papel de cliente, aprovou o plano no chat em 2026-12-07 ("plano aprovado").
