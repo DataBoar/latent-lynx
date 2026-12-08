@@ -252,7 +252,7 @@ def multi_text(args: argparse.Namespace) -> int:
                     "role": role,
                     "text": text,
                     "n_tokens": len(hf_ids),
-                    "embedding": [_f32(x) for x in vec.tolist()],
+                    "embedding": [_f32(x) for x in np.ravel(vec)],
                 }
             )
 
@@ -295,7 +295,9 @@ def multi_text(args: argparse.Namespace) -> int:
 def main() -> int:
     if len(sys.argv) == 1:
         return legacy_canary()
-    p = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    p = argparse.ArgumentParser(
+        description="Generate sentence-transformers parity references (offline)."
+    )
     p.add_argument("--model-dir", required=True)
     p.add_argument(
         "--model-id", required=True, help="registry id (src/embed.rs KNOWN_MODELS)"
