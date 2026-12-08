@@ -1,8 +1,8 @@
 //! Aceitação da M5.1 (#56): registro de modelos e id/hash do modelo no índice.
 //!
-//! Caixa-preta pelo binário (`docs/desenho/M5.1.md`, A5.1-1 a A5.1-6), com a
-//! marca de pendente do ADR-0004. A preparação e a execução ficam fora do
-//! `pendente`; dentro dele, só as asserções sobre o que já foi coletado.
+//! Caixa-preta pelo binário (`docs/desenho/M5.1.md`, A5.1-1 a A5.1-6).
+//! A preparação e a execução ficam fora das asserções; as asserções verificam
+//! o comportamento real.
 //!
 //! Pesos: `LYNX_MODEL_DIR` (bundle do MiniLM-L6) e `LYNX_MODEL_DIR_ALT`
 //! (bundle do modelo escolhido pela suíte; com `escolhido: null`, o L12).
@@ -13,7 +13,7 @@
 //! de retrieval e só se o `escolhido` não for `null` (desenho, A5.1-7).
 
 mod comum;
-use comum::{escolher_pesos, pendente, pesos_ou_pendente};
+use comum::{escolher_pesos, pesos_ou_pendente};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs::File;
@@ -199,7 +199,6 @@ fn indexar_dado(db: &Path, pesos: &Path) {
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A5.1-1]")]
 fn a5_1_1_index_l6_grava_id_e_hash_do_modelo() {
     let (pesos, sha) = pesos_l6("A5.1-1");
     let dir = tempfile::tempdir().expect("diretório temporário");
@@ -217,18 +216,15 @@ fn a5_1_1_index_l6_grava_id_e_hash_do_modelo() {
     );
     let stderr = texto(&out.stderr);
     let man = manifesto(&db);
-    pendente("A5.1-1", || {
-        assert_eq!(out.status.code(), Some(0), "stderr: {stderr}");
-        assert_eq!(
-            man,
-            Some((ID_L6.to_string(), Some(sha.clone()))),
-            "manifesto (embed_model, embed_weights_sha256)"
-        );
-    });
+    assert_eq!(out.status.code(), Some(0), "stderr: {stderr}");
+    assert_eq!(
+        man,
+        Some((ID_L6.to_string(), Some(sha.clone()))),
+        "manifesto (embed_model, embed_weights_sha256)"
+    );
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A5.1-2]")]
 fn a5_1_2_index_alt_grava_id_e_hash_do_modelo() {
     let (pesos, sha, id) = pesos_alt("A5.1-2");
     let dir = tempfile::tempdir().expect("diretório temporário");
@@ -246,18 +242,15 @@ fn a5_1_2_index_alt_grava_id_e_hash_do_modelo() {
     );
     let stderr = texto(&out.stderr);
     let man = manifesto(&db);
-    pendente("A5.1-2", || {
-        assert_eq!(out.status.code(), Some(0), "stderr: {stderr}");
-        assert_eq!(
-            man,
-            Some((id.to_string(), Some(sha.clone()))),
-            "manifesto (embed_model, embed_weights_sha256)"
-        );
-    });
+    assert_eq!(out.status.code(), Some(0), "stderr: {stderr}");
+    assert_eq!(
+        man,
+        Some((id.to_string(), Some(sha.clone()))),
+        "manifesto (embed_model, embed_weights_sha256)"
+    );
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A5.1-3]")]
 fn a5_1_3_consulta_com_outro_modelo_falha_com_embedder_mismatch() {
     let (l6, _) = pesos_l6("A5.1-3");
     let (alt, _, id_alt) = pesos_alt("A5.1-3");
@@ -280,18 +273,15 @@ fn a5_1_3_consulta_com_outro_modelo_falha_com_embedder_mismatch() {
     let stderr = texto(&out.stderr);
     let esperado =
         format!("lynx: fatal: stale_index:embedder_mismatch: index={ID_L6} query={id_alt}");
-    pendente("A5.1-3", || {
-        assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
-        assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
-        assert!(
-            stderr.contains(&esperado),
-            "stderr sem `{esperado}`: {stderr}"
-        );
-    });
+    assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
+    assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
+    assert!(
+        stderr.contains(&esperado),
+        "stderr sem `{esperado}`: {stderr}"
+    );
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A5.1-4]")]
 fn a5_1_4_indexar_com_outro_modelo_recusa_e_nao_muda_o_db() {
     let (l6, _) = pesos_l6("A5.1-4");
     let (alt, _, id_alt) = pesos_alt("A5.1-4");
@@ -319,19 +309,16 @@ fn a5_1_4_indexar_com_outro_modelo_recusa_e_nao_muda_o_db() {
     let docs_depois = linhas(&db, "documents");
     let man_depois = linhas(&db, "index_manifest");
     let esperado = format!("index_model_mismatch:embedder: index={ID_L6} run={id_alt}");
-    pendente("A5.1-4", || {
-        assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
-        assert!(
-            stderr.contains(&esperado),
-            "stderr sem `{esperado}`: {stderr}"
-        );
-        assert_eq!(docs_depois, docs_antes, "documents mudou");
-        assert_eq!(man_depois, man_antes, "index_manifest mudou");
-    });
+    assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
+    assert!(
+        stderr.contains(&esperado),
+        "stderr sem `{esperado}`: {stderr}"
+    );
+    assert_eq!(docs_depois, docs_antes, "documents mudou");
+    assert_eq!(man_depois, man_antes, "index_manifest mudou");
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A5.1-5]")]
 fn a5_1_5_bundle_desconhecido_falha_fechado_sem_criar_o_db() {
     let pesos = tempfile::tempdir().expect("diretório de pesos");
     std::fs::write(pesos.path().join("model.safetensors"), b"not a model").expect("gravar");
@@ -365,20 +352,17 @@ fn a5_1_5_bundle_desconhecido_falha_fechado_sem_criar_o_db() {
             .collect();
         coletas.push((modo, out.status.code(), texto(&out.stderr), restos));
     }
-    pendente("A5.1-5", || {
-        for (modo, code, stderr, restos) in &coletas {
-            assert_eq!(*code, Some(1), "{modo}: stderr: {stderr}");
-            assert!(
-                stderr.contains(&esperado),
-                "{modo}: stderr sem `{esperado}`: {stderr}"
-            );
-            assert!(restos.is_empty(), "{modo}: arquivos criados: {restos:?}");
-        }
-    });
+    for (modo, code, stderr, restos) in &coletas {
+        assert_eq!(*code, Some(1), "{modo}: stderr: {stderr}");
+        assert!(
+            stderr.contains(&esperado),
+            "{modo}: stderr sem `{esperado}`: {stderr}"
+        );
+        assert!(restos.is_empty(), "{modo}: arquivos criados: {restos:?}");
+    }
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A5.1-6]")]
 fn a5_1_6_indice_da_v0_1_0_com_hash_nulo_abre_e_ganha_o_hash() {
     let (l6, sha) = pesos_l6("A5.1-6");
     let dir = tempfile::tempdir().expect("diretório temporário");
@@ -420,19 +404,17 @@ fn a5_1_6_indice_da_v0_1_0_com_hash_nulo_abre_e_ganha_o_hash() {
     );
     let idx_err = texto(&idx.stderr);
     let man = manifesto(&db);
-    pendente("A5.1-6", || {
-        assert_eq!(qry.status.code(), Some(0), "query stderr: {qry_err}");
-        let env = envelope.as_ref().expect("stdout da consulta não é JSON");
-        assert_eq!(env["kind"], "lynx_query_hits", "envelope: {env}");
-        assert!(
-            env["hits"].as_array().is_some_and(|h| !h.is_empty()),
-            "consulta sem hits: {env}"
-        );
-        assert_eq!(idx.status.code(), Some(0), "index stderr: {idx_err}");
-        assert_eq!(
-            man,
-            Some((ID_L6.to_string(), Some(sha.clone()))),
-            "o hash nulo deveria virar o sha do model.safetensors"
-        );
-    });
+    assert_eq!(qry.status.code(), Some(0), "query stderr: {qry_err}");
+    let env = envelope.as_ref().expect("stdout da consulta não é JSON");
+    assert_eq!(env["kind"], "lynx_query_hits", "envelope: {env}");
+    assert!(
+        env["hits"].as_array().is_some_and(|h| !h.is_empty()),
+        "consulta sem hits: {env}"
+    );
+    assert_eq!(idx.status.code(), Some(0), "index stderr: {idx_err}");
+    assert_eq!(
+        man,
+        Some((ID_L6.to_string(), Some(sha.clone()))),
+        "o hash nulo deveria virar o sha do model.safetensors"
+    );
 }
