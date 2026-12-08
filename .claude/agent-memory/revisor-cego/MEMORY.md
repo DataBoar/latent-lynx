@@ -1,3 +1,3 @@
 - [Cobertura dos gates](project_gates_cobertura.md): o `cargo test` com `candle` e o `release/test.sh` ficam fora do CI; pulos silenciosos de teste
 - [Armadilhas dos scripts de release](feedback_scripts_release.md): `SHA256SUMS` com caminho, falta de `set -e`, contrato invertido, validação só de literal
-- [Aceitação × README](feedback_aceitacao_readme.md): exit frouxo, padrões não exercitados, "coberto pela unidade" parcial (stale_index)
+- [Suíte de retrieval](feedback_suite_retrieval.md): `run_query` sem `embed_query`, consultas "da issue" inventadas, regras do corpus, TDD por incremento
