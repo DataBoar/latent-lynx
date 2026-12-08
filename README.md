@@ -44,7 +44,7 @@ embeda e recupera localmente, offline, com pesos pinados e verificados; retrieve
 
 2. **Pesos fora do git:** os arquivos `.safetensors` do MiniLM não entram no repositório (`.gitignore`). O operador os coloca no diretório apontado por `--model-dir`; o hash SHA-256 é conferido na carga (`models/README.md`).
 
-3. **Paridade com `sentence-transformers`:** medida nos 3 modelos do registro com 22 textos cada (cosseno 1,000000 contra o `sentence-transformers` 6.3.0, `tests/minilm_parity.rs`). **Não é suíte de qualidade de retrieval.** A suíte de retrieval (M5.1) congela corpus e consultas, mede recall@1/5 e mrr@10 por fatia (pt-pt, en-pt, en-en) e aplica a regra fixada antes da medição. O modelo recomendado para pt-BR sai da suíte, não é o padrão do código.
+3. **Paridade com `sentence-transformers`:** a paridade foi medida nos 3 modelos do registro com 22 textos cada (cosseno 1,000000 contra o `sentence-transformers` 6.3.0, `tests/minilm_parity.rs`). **Não é suíte de qualidade de retrieval.** A suíte de retrieval (M5.1) congela corpus e consultas, mede recall@1/5 e mrr@10 por fatia (pt-pt, en-pt, en-en) e aplica a regra fixada antes da medição. O modelo recomendado para pt-BR sai da suíte, não é o padrão do código.
 
 4. **Benchmark de CPU:** *smoke* de 3 textos. Não é carga.
 
