@@ -83,7 +83,7 @@ jobs:
       - name: Package artifacts
         id: package
         run: |
-          DIST_DIR=$(mktemp -d)
+          DIST_DIR="${RUNNER_TEMP}/dist"
           scripts/release/package.sh "${GITHUB_REF_NAME}" "${TARGET}" "target/${TARGET}/release/latent-lynx" "$DIST_DIR"
           echo "dist_dir=$DIST_DIR" >> "$GITHUB_OUTPUT"
 

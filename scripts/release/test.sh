@@ -113,7 +113,9 @@ run_test "D1.2-8: notes.sh v0.1.0 (tag final)" \
     bash -c "\"$NOTES\" v0.1.0 \"$REPO_ROOT/CHANGELOG.md\" | grep -q 'Retrieval local'"
 
 # D1.2-9: package.sh
-TMP_OUT=$(mktemp -d -p /tmp latent_lynx_test_XXXXXX)
+# Use a path that does NOT exist yet (contract: package.sh creates it)
+TMP_OUT_BASE=$(mktemp -d -p /tmp latent_lynx_test_XXXXXX)
+TMP_OUT="${TMP_OUT_BASE}/output"
 TMP_BIN=$(mktemp)
 echo '#!/bin/sh' > "$TMP_BIN"
 echo 'echo "latent-lynx 9.9.9"' >> "$TMP_BIN"
@@ -122,18 +124,59 @@ chmod +x "$TMP_BIN"
 run_test "D1.2-9: package.sh cria pacote e SHA256SUMS" \
     bash -c "\"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_OUT\" && [ -f \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" ] && [ -f \"$TMP_OUT/SHA256SUMS\" ] && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/latent-lynx' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/LICENSE' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/README.md' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/CHANGELOG.md' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/models/README.md'"
 
-# D1.2-10: package.sh falha com binário inexistente ou dir_saida não existe
+# D1.2-9b: SHA256SUMS must contain bare tarball name and verify in fresh dir
+# (Verifies artifacts created by D1.2-9, does not call package.sh again)
+verify_sha256sums_bare() {
+    local tmp_out="$1"
+    # Check SHA256SUMS contains bare name (not absolute path) - artifacts from D1.2-9
+    grep -q '^[a-f0-9]\{64\}  latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz$' "$tmp_out/SHA256SUMS" || return 1
+    # Copy to fresh dir and verify there
+    local verify_dir
+    verify_dir=$(mktemp -d) || return 1
+    cp "$tmp_out/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz" "$verify_dir/" || return 1
+    cp "$tmp_out/SHA256SUMS" "$verify_dir/" || return 1
+    (cd "$verify_dir" && sha256sum -c SHA256SUMS) || return 1
+    # Check binary mode 0755 (use -p to preserve permissions when extracting)
+    tar -xzpf "$verify_dir/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz" -C "$verify_dir" || return 1
+    [ -x "$verify_dir/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/latent-lynx" ] || return 1
+    stat -c '%a' "$verify_dir/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/latent-lynx" | grep -q '^755$' || return 1
+    # Check exact file list (5 files)
+    tar -tzf "$verify_dir/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/latent-lynx' || return 1
+    tar -tzf "$verify_dir/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/LICENSE' || return 1
+    tar -tzf "$verify_dir/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/README.md' || return 1
+    tar -tzf "$verify_dir/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/CHANGELOG.md' || return 1
+    tar -tzf "$verify_dir/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/models/README.md' || return 1
+    # Count total files in tarball (should be 5 files, not counting directories)
+    local file_count
+    file_count=$(tar -tzf "$verify_dir/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz" | grep -c -v "/$") || return 1
+    [ "$file_count" -eq 5 ] || return 1
+    rm -rf "$verify_dir"
+    return 0
+}
+
+run_test "D1.2-9b: SHA256SUMS has bare name and verifies in fresh dir" \
+    verify_sha256sums_bare "$TMP_OUT"
+
+# D1.2-10: package.sh falha com binário inexistente ou dir_saida JÁ EXISTE
 # Test with non-existent binary - the script should exit 1
 TMP_OUT2=$(mktemp -d -p /tmp latent_lynx_test_XXXXXX)
 run_test "D1.2-10: package.sh falha com binário inexistente" \
     bash -c "! \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu /nao/existe \"$TMP_OUT2\" 2>&1"
 
-# Test with non-existent output dir - the script should exit 1 (workflow creates it)
-TMP_OUT3="/tmp/latent_lynx_test_nonexistent_$$"
-run_test "D1.2-10: package.sh falha com dir_saida inexistente" \
+# Test with EXISTING output dir - the script should exit 1 (contract: fail if dir exists)
+TMP_OUT3=$(mktemp -d -p /tmp latent_lynx_test_XXXXXX)
+run_test "D1.2-10: package.sh falha se dir_saida já existe" \
     bash -c "! \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_OUT3\" 2>&1"
 
-rm -rf "$TMP_OUT" "$TMP_OUT2" "$TMP_BIN"
+# D1.2-10b: package.sh falha (exit != 0) quando um cp do pacote falha.
+# O binário aponta para um caminho que não existe; o diretório de saída ainda não existe
+# (contrato D1.2-10), então a falha vem do cp, não da checagem do diretório.
+TMP_BASE4=$(mktemp -d)
+run_test "D1.2-10b: package.sh falha quando cp falha (binário ausente)" \
+    bash -c "! \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BASE4/nao-existe\" \"$TMP_BASE4/out\" 2>&1 && [ ! -f \"$TMP_BASE4/out/SHA256SUMS\" ]"
+rm -rf "$TMP_BASE4"
+
+rm -rf "$TMP_OUT_BASE" "$TMP_OUT2" "$TMP_OUT3" "$TMP_BIN"
 
 # D1.2-11: smoke.sh
 # 11a: binário falso com versão errada

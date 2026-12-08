@@ -4,7 +4,7 @@
 # Saída: <dir_saida>/latent-lynx-<V>-<T>.tar.gz e <dir_saida>/SHA256SUMS
 # O staging do pacote é feito num diretório temporário à parte (com trap).
 
-set -uo pipefail
+set -euo pipefail
 
 TAG="${1:-}"
 TARGET="${2:-}"
@@ -23,8 +23,14 @@ if [ ! -f "$BIN_PATH" ] || [ ! -x "$BIN_PATH" ]; then
     exit 1
 fi
 
-# Verifica se dir_saida existe (não falha se já existir; workflow cria antes)
-# Mas não criamos o staging dentro dele.
+# Verifica se dir_saida já existe (falha se existir; workflow deve passar caminho que não existe)
+if [ -e "$OUT_DIR" ]; then
+    echo "package: fatal: diretório de saída já existe: $OUT_DIR" >&2
+    exit 1
+fi
+
+# Cria o diretório de saída
+mkdir -p "$OUT_DIR"
 
 # Extrai versão base da tag (valida antes de qualquer criação)
 if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$ ]]; then
@@ -64,10 +70,10 @@ cp "$REPO_ROOT/models/README.md" "$STAGING_ROOT/$PACKAGE_DIR/models/"
 # Cria tar.gz no OUT_DIR
 tar -czf "$OUT_DIR/$TAR_NAME" -C "$STAGING_ROOT" "$PACKAGE_DIR"
 
-# Gera SHA256SUMS no OUT_DIR
-sha256sum "$OUT_DIR/$TAR_NAME" > "$OUT_DIR/SHA256SUMS"
+# Gera SHA256SUMS no OUT_DIR (com nome do arquivo sem caminho)
+(cd "$OUT_DIR" && sha256sum "$TAR_NAME" > SHA256SUMS)
 
-# Verifica checksum
-sha256sum -c "$OUT_DIR/SHA256SUMS" >/dev/null 2>&1 || exit 1
+# Verifica checksum (deve rodar de dentro do OUT_DIR pois SHA256SUMS tem nomes sem caminho)
+(cd "$OUT_DIR" && sha256sum -c SHA256SUMS) >/dev/null 2>&1 || exit 1
 
 exit 0
