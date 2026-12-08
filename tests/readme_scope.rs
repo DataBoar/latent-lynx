@@ -61,12 +61,12 @@ fn d1_1_2_readme_has_published_binary_line() {
 }
 
 #[test]
-fn d1_1_3_changelog_unreleased() {
+fn d1_1_3_changelog_datado_na_release() {
     let changelog = include_str!("../CHANGELOG.md");
-    // 0.1.0 deve ser Unreleased
+    // 0.1.0 datada na Release (M1.3): check-tag.sh recusa a tag final sem AAAA-MM-DD
     assert!(
-        changelog.contains("## [0.1.0] - Unreleased"),
-        "CHANGELOG deve ter '## [0.1.0] - Unreleased'"
+        changelog.contains("## [0.1.0] - 2026-12-08"),
+        "CHANGELOG deve ter '## [0.1.0] - 2026-12-08'"
     );
     assert!(
         !changelog.contains("## [0.1.0] - 2026-10-03"),
