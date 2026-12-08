@@ -1,0 +1,1 @@
+- [Aceitação Rust caixa-preta](aceitacao_rust_caixa_preta.md) — embedder mock explícito, cfg candle, stale_index inalcançável, limite conta newline
