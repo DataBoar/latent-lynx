@@ -15,6 +15,8 @@ metadata:
 
 **Rodada de correção leva carona:** confira cada commit novo contra o desenho, não só os `fix:`. No PR #54, um commit da rodada datou o CHANGELOG e trocou o D1.1-3, antecipando o corte da M1.3 sem declarar.
 
+**Aceitação sem pendente (sem vermelho):** a força do assert é a única prova. Procure `assert_ne!(code, Some(0))` onde o README dá exit exato, stdout vazio não conferido e a forma documentada trocada pela do teste (README indexa com `--input`, o teste usa stdin; PR #58). Cruze a tabela de cobertura do PR com as flags que cada teste realmente omite.
+
 **Fechamento de issue:** `Closes` de tarefa cuja aceitação do QA não existe no PR (M1.1 sem `aceitacao_m1_1.rs`; M1.2 sem o `verify-release.sh`). Confira o evento `testes-prontos` na issue.
 
 **Why:** levantados no PR #54 (2026-12-08), com risco alto na esteira de publicação.
