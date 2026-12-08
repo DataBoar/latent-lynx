@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# test.sh — roda testes dos scripts de release (D1.2-3 a D1.2-12)
+# Exit 0 se todos passam, 1 se algum falha
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+CHECK_TAG="$SCRIPT_DIR/check-tag.sh"
+NOTES="$SCRIPT_DIR/notes.sh"
+PACKAGE="$SCRIPT_DIR/package.sh"
+SMOKE="$SCRIPT_DIR/smoke.sh"
+
+PASS=0
+FAIL=0
+
+run_test() {
+    local name="$1"
+    shift
+    echo "--- $name"
+    if "$@" >/dev/null 2>&1; then
+        echo "    OK"
+        ((PASS++))
+    else
+        echo "    FALHOU"
+        ((FAIL++))
+    fi
+}
+
+run_test_stderr() {
+    local name="$1"
+    local expected_stderr="$2"
+    shift 2
+    echo "--- $name"
+    local out
+    out=$("$@" 2>&1)
+    local exit_code=$?
+    if [ $exit_code -eq 1 ] && echo "$out" | grep -q "$expected_stderr"; then
+        echo "    OK"
+        ((PASS++))
+    else
+        echo "    FALHOU (exit=$exit_code, esperado stderr contendo '$expected_stderr', got: $out)"
+        ((FAIL++))
+    fi
+}
+
+# D1.2-3: tag final válida
+run_test "D1.2-3: tag v0.1.0 válida" \
+    "$CHECK_TAG" "v0.1.0" "0.1.0" "$REPO_ROOT/CHANGELOG.md"
+
+# D1.2-4: rc válida (não exige data no CHANGELOG)
+run_test "D1.2-4: tag v0.1.0-rc.1 válida" \
+    "$CHECK_TAG" "v0.1.0-rc.1" "0.1.0" "$REPO_ROOT/CHANGELOG.md"
+
+# D1.2-5: tags inválidas -> bad_tag_format
+for bad_tag in "0.1.0" "v0.1" "v0.1.0-beta" "v0.1.0-rc." "v0.1.0-rc.01" "v0.1.0+meta" "v01.0.0" "V0.1.0" ""; do
+    run_test_stderr "D1.2-5: bad_tag_format '$bad_tag'" "bad_tag_format" \
+        "$CHECK_TAG" "$bad_tag" "0.1.0" "$REPO_ROOT/CHANGELOG.md"
+done
+
+# D1.2-6: version_mismatch
+run_test_stderr "D1.2-6: version_mismatch v0.2.0 vs 0.1.0" "version_mismatch" \
+    "$CHECK_TAG" "v0.2.0" "0.1.0" "$REPO_ROOT/CHANGELOG.md"
+run_test_stderr "D1.2-6: version_mismatch v0.2.0-rc.1 vs 0.1.0" "version_mismatch" \
+    "$CHECK_TAG" "v0.2.0-rc.1" "0.1.0" "$REPO_ROOT/CHANGELOG.md"
+
+# D1.2-7: changelog missing/undated
+TMP_CHANGELOG=$(mktemp)
+cat > "$TMP_CHANGELOG" <<'EOF'
+# Changelog
+## [0.2.0] - 2026-01-01
+### Added
+- foo
+EOF
+run_test_stderr "D1.2-7: changelog_missing_section" "changelog_missing_section" \
+    "$CHECK_TAG" "v0.1.0" "0.1.0" "$TMP_CHANGELOG"
+
+# For changelog_undated, use a CHANGELOG with Unreleased
+TMP_CHANGELOG2=$(mktemp)
+cat > "$TMP_CHANGELOG2" <<'EOF'
+# Changelog
+## [0.1.0] - Unreleased
+### Added
+- foo
+EOF
+run_test_stderr "D1.2-7: changelog_undated" "changelog_undated" \
+    "$CHECK_TAG" "v0.1.0" "0.1.0" "$TMP_CHANGELOG2"
+rm -f "$TMP_CHANGELOG" "$TMP_CHANGELOG2"
+
+# D1.2-8: notes.sh
+run_test "D1.2-8: notes.sh v0.1.0-rc.1 (pré-versão)" \
+    bash -c "\"$NOTES\" v0.1.0-rc.1 \"$REPO_ROOT/CHANGELOG.md\" | grep -q 'Pré-versão de teste'"
+run_test "D1.2-8: notes.sh v0.1.0 (tag final)" \
+    bash -c "\"$NOTES\" v0.1.0 \"$REPO_ROOT/CHANGELOG.md\" | grep -q 'Retrieval local'"
+
+# D1.2-9: package.sh
+TMP_OUT=$(mktemp -u -p /tmp latent_lynx_test_XXXXXX)
+TMP_BIN=$(mktemp)
+echo '#!/bin/sh' > "$TMP_BIN"
+echo 'echo "latent-lynx 9.9.9"' >> "$TMP_BIN"
+chmod +x "$TMP_BIN"
+
+run_test "D1.2-9: package.sh cria pacote e SHA256SUMS" \
+    bash -c "\"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_OUT\" && [ -f \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" ] && [ -f \"$TMP_OUT/SHA256SUMS\" ] && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/latent-lynx' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/LICENSE' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/README.md' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/CHANGELOG.md' && tar -tzf \"$TMP_OUT/latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu.tar.gz\" | sort | grep -qx 'latent-lynx-0.1.0-rc.1-x86_64-unknown-linux-gnu/models/README.md'"
+
+# D1.2-10: package.sh falha com binário inexistente ou dir existente
+# Test with non-existent binary - the script should exit 1
+TMP_OUT2=$(mktemp -u -p /tmp latent_lynx_test_XXXXXX)
+run_test "D1.2-10: package.sh falha com binário inexistente" \
+    bash -c "! \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu /nao/existe \"$TMP_OUT2\" 2>&1"
+
+# Test with existing output dir: first call succeeds (creates dir), second call fails (dir exists)
+TMP_OUT3=$(mktemp -u -p /tmp latent_lynx_test_XXXXXX)
+run_test "D1.2-10: package.sh falha com dir_saida existente (segunda chamada)" \
+    bash -c "\"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_OUT3\" && [ \$? -eq 0 ] && ! \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_OUT3\" 2>&1"
+
+rm -rf "$TMP_OUT" "$TMP_OUT2" "$TMP_OUT3" "$TMP_BIN"
+
+# D1.2-11: smoke.sh
+# 11a: binário falso com versão errada
+TMP_BIN=$(mktemp)
+echo '#!/bin/sh' > "$TMP_BIN"
+echo 'echo "latent-lynx 9.9.9"' >> "$TMP_BIN"
+chmod +x "$TMP_BIN"
+run_test_stderr "D1.2-11a: smoke.sh falha com versão errada" "version mismatch" \
+    "$SMOKE" "$TMP_BIN" "0.1.0"
+
+# 11b: binário sem candle (build padrão)
+# O binário padrão não tem a feature candle, então --embedder candle falha com "requires building"
+TMP_BIN_DEFAULT=$(mktemp)
+cat > "$TMP_BIN_DEFAULT" <<'EOF'
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+    echo "latent-lynx 0.1.0"
+    exit 0
+fi
+if [ "$1" = "--embedder" ] && [ "$2" = "candle" ]; then
+    echo "lynx: fatal: embedder=candle requires building with \`--features candle\` (see models/README.md)" >&2
+    exit 1
+fi
+exit 0
+EOF
+chmod +x "$TMP_BIN_DEFAULT"
+run_test_stderr "D1.2-11b: smoke.sh falha sem feature candle" "feature.*candle" \
+    "$SMOKE" "$TMP_BIN_DEFAULT" "0.1.0"
+
+# 11c: binário real com candle (usa o binário recém-construído do repo)
+REAL_BIN="$REPO_ROOT/target/release/latent-lynx"
+if [ -x "$REAL_BIN" ]; then
+    run_test "D1.2-11c: smoke.sh passa com binário real com candle" \
+        "$SMOKE" "$REAL_BIN" "0.1.0"
+else
+    echo "--- D1.2-11c: smoke.sh com binário real (PULADO - binário não existe em $REAL_BIN)"
+fi
+
+rm -f "$TMP_BIN" "$TMP_BIN_DEFAULT"
+
+# D1.2-12: actionlint pinning em workflows
+# Cria workflow de teste com pinning incorreto
+TMP_WF=$(mktemp)
+cat > "$TMP_WF" <<'EOF'
+name: Test
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+EOF
+# actionlint should fail with non-zero exit for unpinned action
+run_test "D1.2-12: actionlint detecta pinning incorreto" \
+    bash -c "! actionlint \"$TMP_WF\" 2>&1"
+
+# Testa workflows reais do repo
+run_test "D1.2-12: actionlint passa nos workflows do repo" \
+    bash -c "actionlint \"$REPO_ROOT/.github/workflows/ci.yml\" \"$REPO_ROOT/.github/workflows/osv-scanner.yml\" 2>&1"
+
+rm -f "$TMP_WF"
+
+echo
+echo "=== Resultado: $PASS passaram, $FAIL falharam ==="
+[ $FAIL -eq 0 ]
