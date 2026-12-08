@@ -158,7 +158,7 @@ pub fn escolher_pesos(id: &str, valor: Option<String>) -> PathBuf {
 }
 ```
 
-**Como escrever um teste pendente** (exemplo ilustrativo: o desenho da M1.4 ainda não existe, e os IDs e as mensagens dele são os que valem):
+**Como escrever um teste pendente** (exemplo: o A1.4-2 de `docs/desenho/M1.4.md`, simplificado; em caso de diferença, vale o desenho):
 
 ```rust
 // tests/aceitacao_m1_4.rs
@@ -167,8 +167,8 @@ use comum::pendente;
 use std::process::Command;
 
 #[test]
-#[should_panic(expected = "PENDENTE[A1.4-1]")]
-fn a1_4_1_sem_embedder_e_sem_model_dir_falha_fechado() {
+#[should_panic(expected = "PENDENTE[A1.4-2]")]
+fn a1_4_2_query_sem_embedder_falha_fechado() {
     // dado / quando: FORA do pendente. Uma falha aqui reprova o teste.
     let dir = tempfile::tempdir().expect("diretório temporário");
     let db = dir.path().join("lynx.db");
@@ -180,10 +180,15 @@ fn a1_4_1_sem_embedder_e_sem_model_dir_falha_fechado() {
         .output()
         .expect("rodar o binário");
     let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+    let db_criado = db.exists(); // I/O de coleta: fora do pendente
+    let falta = if cfg!(feature = "candle") { "--model-dir" } else { "--features candle" };
     // então: DENTRO do pendente, só asserts sobre o que já foi coletado.
-    pendente("A1.4-1", || {
+    pendente("A1.4-2", || {
         assert_eq!(out.status.code(), Some(1));
-        assert!(stderr.contains("--model-dir"));
+        assert!(out.stdout.is_empty());
+        assert!(!db_criado);
+        assert!(stderr.contains("lynx: fatal: embedder=candle requires"));
+        assert!(stderr.contains(falta));
     });
 }
 ```

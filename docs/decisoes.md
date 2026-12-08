@@ -20,6 +20,7 @@ Regras do registro (ADR-0002):
 | [ADR-0004](adr/ADR-0004-pending-acceptance-test-marker.md) | Teste de aceitação pendente em Rust: `should_panic` e `pendente` | 2026-12-07 | Proposed | arquiteto-senior; falta a ratificação do operador |
 | [ADR-0005](adr/ADR-0005-minimal-tag-release-pipeline.md) | Release mínimo disparado por tag | 2026-12-07 | Proposed | arquiteto-senior; falta a ratificação do operador |
 | [ADR-0006](adr/ADR-0006-published-binary-built-with-candle.md) | O binário publicado é compilado com `--features candle` | 2026-12-07 | Accepted | operador (P4) |
+| [ADR-0007](adr/ADR-0007-default-embedder-candle-explicit-mock.md) | O padrão da CLI é o `candle`; o `mock` só roda quando pedido | 2026-12-07 | Proposed | operador (item 1, P5); itens 2 a 5: arquiteto-senior, falta a ratificação |
 
 ## Resumos
 
@@ -86,5 +87,20 @@ Regras do registro (ADR-0002):
   - nenhum pacote leva os pesos;
   - o `mock` é ferramenta de teste, não produto;
   - o SBOM de runtime registra as features `candle` (emenda ao ADR-0003).
-- **Pergunta em aberto (P5):** o padrão do `--embedder` na CLI passa a ser `candle`? A suposição é que sim (M1.4, #50). Se a resposta for não, a M1.4 sai do plano, e o README descreve o padrão `mock` como fato da CLI, nunca do binário publicado.
+- **P5 (respondida em 2026-12-07):** sim, o padrão do `--embedder` na CLI passa a ser `candle`, e o mock fica só para os testes (M1.4, #50; ADR-0007).
 - **Consequências:** a F0.3 (#46) é pré-requisito da M1.2. No CI, o `candle` só prova que compila, e a paridade com os pesos fica na aceitação e no gate local. O `candle` e o `tokenizers` entram no escopo de cadeia de suprimentos do ADR-0003.
+
+### ADR-0007: O padrão da CLI é o `candle`; o `mock` só roda quando pedido
+- **Data:** 2026-12-07 · **Status:** Proposed · **Quem decidiu:** o operador decidiu o item 1 (P5: "esse pode ser mock"). Os itens 2 a 5 são do arquiteto-senior, no desenho da M1.4 (#50), e falta a ratificação do operador.
+- **Contexto:** o `--embedder` tinha o padrão `mock`, então a CLI caía num embedder não semântico quando ninguém escolhia. O ADR-0006 deixou a P5 em aberto. Dois chamadores no keen-platypus dependem do comportamento: o `kp-lynx-query` passa `--embedder`, e o `kp-striker` só passa `--db`.
+- **Decisão:**
+  - o padrão é o `candle`, que falha fechado sem a feature ou sem `--model-dir` (DM1.4-a);
+  - a validação fica em `make_embedder`, com `lynx: fatal:` e exit 1, e as mensagens de hoje não mudam (DM1.4-b);
+  - `--embedder ""` deixa de ser `mock` (DM1.4-c);
+  - toda execução com o `mock` escreve uma linha `lynx: WARN embedder=mock …` no stderr (DM1.4-d);
+  - o `mock` continua compilado em todo build, mas só roda com `--embedder mock` (DM1.4-e).
+- **Consequências:**
+  - o build padrão só roda com `--embedder mock`, e os testes sem os pesos passam a flag explícita;
+  - um índice gravado com o `mock` é recusado com `stale_index:embedder_mismatch` numa consulta `candle`;
+  - o `kp-striker` deixa de indexar até o keen-platypus se adaptar;
+  - o braço `candle` dos testes só roda com `cargo test --features candle`.
