@@ -7,11 +7,13 @@ metadata:
 
 **Testes de regressão:** o teste que "prova" a correção de um bloqueante anterior costuma parar numa pré-checagem e não chegar ao passo que diz exercitar (D1.2-10b no PR #54: binário ausente sai antes do `cp`). Siga o caminho do teste até a linha corrigida.
 
-**Validação por formato:** os scripts de release recusam só um literal (`Unreleased`) em vez de exigir o formato do contrato (`AAAA-MM-DD`), e interpolam a versão em regex sem escapar os pontos (`grep`, `awk`). Teste com `TBD`, com o título vazio e com `0x1y0`.
+**Validação por formato:** os scripts de release recusam só um literal (`Unreleased`) em vez de exigir o formato do contrato (`AAAA-MM-DD`), e interpolam a versão em regex sem escapar os pontos (`grep`, `awk`). Teste com `TBD`, com o título vazio e com `0x1y0`. Escape passado por `awk -v` some no gawk (vira `.` com aviso), só o mawk o mantém: peça comparação literal (`index`).
 
 **TDD no PR único:** com vários commits de tarefas num PR só, confira a ordem teste→código de **cada** tarefa (`git log --format='%h %s' origin/main..<sha> -- <teste> <arquivo>`), não só das que a seção "Desvios" declara. A M1.1 teve a guarda depois do texto, sem declarar.
 
 **Gate da feature `candle`:** o CI do PR faz `check`/`clippy` com `candle`, mas não `test`. Os braços `cfg(feature = "candle")` só rodam no `release.yml` (tag) ou no `check-all` com `LYNX_MODEL_DIR`. Rode-os você mesmo sem os pesos.
+
+**Rodada de correção leva carona:** confira cada commit novo contra o desenho, não só os `fix:`. No PR #54, um commit da rodada datou o CHANGELOG e trocou o D1.1-3, antecipando o corte da M1.3 sem declarar.
 
 **Fechamento de issue:** `Closes` de tarefa cuja aceitação do QA não existe no PR (M1.1 sem `aceitacao_m1_1.rs`; M1.2 sem o `verify-release.sh`). Confira o evento `testes-prontos` na issue.
 

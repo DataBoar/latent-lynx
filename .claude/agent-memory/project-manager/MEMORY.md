@@ -1,4 +1,5 @@
-- [Estado do plano](project_estado.md) — M1 a M4, aprovado em 2026-12-07, P1 a P3, commit pelo índice temporário
+- [Estado do projeto](project_estado.md) — v0.1.0 publicada 2026-12-08 (tag no 7faf8c8); pendências pós-Release
 - [Persona no opencode](feedback_oc_persona.md) — shift+tab para backend-dev-senior antes do /goal
 - [PR único](feedback_epic_pr.md) — UM PR aberto, vários commits por assunto; nunca PR por issue ou milestone
 - [Rumo à Release](feedback_rumo_release.md) — objetivo único v0.1.0, código antes de papel, relato em 3 linhas
+- [Revisão em três rodadas](feedback_revisao_tres_rodadas.md) — consenso = corrigir, prova por mutação, loop do opencode, CHANGELOG datado
