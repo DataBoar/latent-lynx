@@ -44,9 +44,21 @@ embeda e recupera localmente, offline, com pesos pinados e verificados; retrieve
 
 2. **Pesos fora do git:** os arquivos `.safetensors` do MiniLM não entram no repositório (`.gitignore`). O operador os coloca no diretório apontado por `--model-dir`; o hash SHA-256 é conferido na carga (`models/README.md`).
 
-3. **Paridade com `sentence-transformers`:** medida em 1 canário (~1,3e-7 abs, cosseno ≥ 0,999). Não é suíte de qualidade de retrieval.
+3. **Paridade com `sentence-transformers`:** medida nos 3 modelos do registro com 22 textos cada (cosseno 1,000000 contra o `sentence-transformers` 6.3.0, `tests/minilm_parity.rs`). **Não é suíte de qualidade de retrieval.** A suíte de retrieval (M5.1) congela corpus e consultas, mede recall@1/5 e mrr@10 por fatia (pt-pt, en-pt, en-en) e aplica a regra fixada antes da medição. O modelo recomendado para pt-BR sai da suíte, não é o padrão do código.
 
 4. **Benchmark de CPU:** *smoke* de 3 textos. Não é carga.
+
+5. **Modelo recomendado para pt-BR:** para busca em português brasileiro, use o **`candle-multilingual-e5-small`** (`--model-dir <dir do e5>`). O embedder padrão (`candle-minilm-l6-v2`) permanece o L6; o e5 fica disponível via `--model-dir`. A regra de escolha (fixada antes da medição) exige +0,10 mrr@10 em pt-pt e en-pt, no máximo −0,05 em en-en, e as 4 consultas da issue no top 3. Medições da suíte (corpus 80 excertos, 56 consultas):
+
+| Modelo | pt-pt mrr@10 | en-pt mrr@10 | en-en mrr@10 | Tempo indexação | Pico RAM |
+|---|---:|---:|---:|---:|---:|
+| candle-minilm-l6-v2 (L6, baseline) | 0,5697 | 0,3349 | 0,8750 | 4,62 s | 186 MB |
+| candle-paraphrase-multilingual-minilm-l12-v2 (L12) | 0,7417 | 0,7142 | 0,7240 | 7,10 s | 1 191 MB |
+| **candle-multilingual-e5-small (e5)** | **0,8451** | **0,4500** | **0,8750** | **5,97 s** | **1 199 MB** |
+
+**Regra aplicada:** nenhum candidato passou. O e5 atinge +0,275 em pt-pt e +0,115 em en-pt (passa), mantém en-en (0,000 ≥ −0,05), mas falha q021 no rank 6 (top 3 exigido) — investigado na issue #60. O L12 falha en-en mrr (−0,151) e q001 (rank 4) e q021 (rank 5) fora do top 3. Como nenhum elegível existe, `escolhido: null`; o padrão L6 continua e a documentação recomenda o e5 para pt-BR.
+
+**Truncamento e pooling não verificados contra `modules.json` oficial:** o truncamento explícito (128 tokens L6/L12, 512 e5) e o mean-pooling L2 não foram conferidos contra a configuração oficial do `modules.json` do `sentence-transformers`. O operador deve validar antes de usar em produção.
 
 ### Binário da Release
 

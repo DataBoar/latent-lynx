@@ -5,6 +5,30 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Model registry** (`KNOWN_MODELS`): three bundles pinned by `model.safetensors` SHA-256 — `candle-minilm-l6-v2`, `candle-paraphrase-multilingual-minilm-l12-v2`, `candle-multilingual-e5-small`. Tokenizer and config hashes also pinned.
+- **Embedder loading** (`CandleEmbedder::load`): 5-step verification — directory exists, three files present, weights SHA-256 in registry, tokenizer/config hashes match, then load with explicit truncation (`max_tokens` per model).
+- **Prefixes per model**: e5 uses `query: ` for `--query` and `passage: ` for indexing; L6 and L12 use no prefixes.
+- **`embed_query` trait method**: separate from `embed`; e5 applies `query_prefix`, L6/L12 return same vector.
+- **Retrieval suite** (M5.1): frozen corpus (80 records, ~60 pt-BR / ~20 en) and queries (56, 4 slices: pt-pt, en-pt, en-en, issue-56). Metrics: recall@1, recall@5, mrr@10 per slice. Selection rule fixed before measurement.
+- **Index guard** (`check_index_writable`): runs in `run_index` before first upsert; 5-case decision table with exact messages; no bypass flag. Rejects model/hash mismatch; accepts v0.1.0 indexes (NULL hash + same name) and upgrades them.
+- **Manifest hash**: non-NULL `embed_weights_sha256` written for all candle embedders; v0.1.0 compat path accepts NULL hash + same name.
+- **Documentation**: `README.md` caveats 1–3 (registry, retrieval suite, pt-BR recommendation with measured table), `models/README.md` (3 bundles, revisions, SHA-256, licenses, e5 prefixes, offline acquisition), `docs/ops/QUERY_AND_INDEX_MANIFEST.md` (ids, non-null hash, index guard, `--allow-stale-index` only on query).
+
+### Changed
+
+- **Default embedder unchanged**: `candle-minilm-l6-v2` remains the default (`embedder=candle` without `--model-dir` still fails closed). The e5-small is available via `--model-dir`.
+- **Selection rule outcome**: no candidate passed. e5 gains +0.275 mrr@10 in pt-pt and +0.115 in en-pt, holds en-en (0.000), but q021 lands at rank 6 (top 3 required) — investigated in issue #60. L12 loses en-en mrr (−0.151) and q021/q022 outside top 3. Result: `escolhido: null`.
+- **README recommendation for pt-BR**: "for pt-BR, use the e5" with measured table (mrr@10: L6 0.5697, L12 0.7417, e5 0.8451 pt-pt; 0.3349, 0.7142, 0.4500 en-pt; 0.8750 all en-en; index time 4.62s/7.10s/5.97s; peak RAM 186/1191/1199 MB).
+- **Known gaps stated**: truncation above 128/512 tokens and mean-pooling L2 NOT verified against official `modules.json`.
+
+### Known limitations (updated)
+
+- Truncation (128 tokens L6/L12, 512 e5) and pooling NOT checked against official `sentence-transformers` `modules.json`. The operator must validate before production use.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added
