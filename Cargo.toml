@@ -8,7 +8,7 @@ publish = false
 
 [features]
 default = []
-# Real MiniLM via candle (puro-Rust). OFF by default — scaffold uses MockEmbedder.
+# Real MiniLM via candle (puro-Rust). CLI usa `candle` por padrão; build sem a feature só roda com `--embedder mock`.
 # Air-gap: load safetensors from --model-dir only; never silent HF download.
 candle = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "dep:tokenizers"]
 

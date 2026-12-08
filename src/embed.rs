@@ -54,7 +54,12 @@ pub fn mock_vector(text: &str) -> Vec<f32> {
 /// Constrói o embedder pedido. `candle` exige feature + `--model-dir` com pesos locais.
 pub fn make_embedder(kind: &str, model_dir: Option<&Path>) -> Result<Box<dyn Embedder>, String> {
     match kind {
-        "mock" | "" => Ok(Box::new(MockEmbedder)),
+        "mock" => {
+            eprintln!(
+                "lynx: WARN embedder=mock is a test tool (deterministic, not semantic search)"
+            );
+            Ok(Box::new(MockEmbedder))
+        }
         "candle" => {
             #[cfg(feature = "candle")]
             {
@@ -269,5 +274,70 @@ mod tests {
             Err(e) => e,
         };
         assert!(err.contains("missing"), "unexpected: {err}");
+    }
+
+    // D1.4-3: empty string embedder is rejected
+    #[test]
+    fn empty_embedder_is_rejected() {
+        match make_embedder("", None) {
+            Ok(_) => panic!("expected error for empty embedder"),
+            Err(err) => assert!(
+                err.contains("unknown embedder ''"),
+                "unexpected error: {err}"
+            ),
+        }
+    }
+
+    // D1.4-4: mock embedder works and returns correct name
+    #[test]
+    fn mock_embedder_works() {
+        let embedder = make_embedder("mock", None).expect("mock embedder should work");
+        assert_eq!(embedder.name(), "mock-sha256-384");
+    }
+
+    // D1.4-5: candle embedder without feature fails with requires --features candle
+    #[cfg(not(feature = "candle"))]
+    #[test]
+    fn candle_embedder_without_feature_requires_features() {
+        match make_embedder("candle", None) {
+            Ok(_) => panic!("expected error without feature"),
+            Err(err1) => assert!(
+                err1.contains("requires building with"),
+                "unexpected error: {err1}"
+            ),
+        }
+        match make_embedder("candle", Some(std::path::Path::new("/tmp"))) {
+            Ok(_) => panic!("expected error without feature"),
+            Err(err2) => assert!(
+                err2.contains("requires building with"),
+                "unexpected error: {err2}"
+            ),
+        }
+    }
+
+    // D1.4-6: candle embedder with feature but no model_dir fails with requires --model-dir
+    #[cfg(feature = "candle")]
+    #[test]
+    fn candle_embedder_without_model_dir_fails() {
+        match make_embedder("candle", None) {
+            Ok(_) => panic!("expected error without model_dir"),
+            Err(err) => assert!(
+                err.contains("requires --model-dir"),
+                "unexpected error: {err}"
+            ),
+        }
+    }
+
+    #[cfg(feature = "candle")]
+    #[test]
+    fn candle_embedder_with_empty_model_dir_fails() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        match make_embedder("candle", Some(dir.path())) {
+            Ok(_) => panic!("expected error with empty model_dir"),
+            Err(err) => assert!(err.contains("missing"), "unexpected error: {err}"),
+        }
+        // Verify the directory is still empty (no files created)
+        let entries = std::fs::read_dir(dir.path()).expect("read dir");
+        assert!(entries.count() == 0, "model_dir should remain empty");
     }
 }

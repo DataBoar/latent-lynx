@@ -7,7 +7,6 @@
 //! `cfg!(feature = "candle")`.
 
 mod comum;
-use comum::pendente;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -58,7 +57,6 @@ fn linhas_warn_mock(stderr: &str) -> usize {
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A1.4-1]")]
 fn a1_4_1_index_sem_embedder_e_sem_model_dir_falha_fechado() {
     let dir = tempfile::tempdir().expect("diretório temporário");
     let db = dir.path().join("lynx.db");
@@ -66,21 +64,18 @@ fn a1_4_1_index_sem_embedder_e_sem_model_dir_falha_fechado() {
     let stderr = texto(&out.stderr);
     let db_criado = db.exists();
     let falta = falta_sem_model_dir();
-    pendente("A1.4-1", || {
-        assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
-        assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
-        assert!(!db_criado, "a recusa não pode criar o --db");
-        assert!(
-            stderr.lines().any(
-                |l| l.starts_with("lynx: fatal: embedder=candle requires") && l.contains(falta)
-            ),
-            "stderr sem a recusa do candle citando `{falta}`: {stderr}"
-        );
-    });
+    assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
+    assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
+    assert!(!db_criado, "a recusa não pode criar o --db");
+    assert!(
+        stderr
+            .lines()
+            .any(|l| l.starts_with("lynx: fatal: embedder=candle requires") && l.contains(falta)),
+        "stderr sem a recusa do candle citando `{falta}`: {stderr}"
+    );
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A1.4-2]")]
 fn a1_4_2_query_sem_embedder_e_sem_model_dir_falha_fechado() {
     let dir = tempfile::tempdir().expect("diretório temporário");
     let db = dir.path().join("lynx.db");
@@ -88,21 +83,18 @@ fn a1_4_2_query_sem_embedder_e_sem_model_dir_falha_fechado() {
     let stderr = texto(&out.stderr);
     let db_criado = db.exists();
     let falta = falta_sem_model_dir();
-    pendente("A1.4-2", || {
-        assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
-        assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
-        assert!(!db_criado, "a recusa não pode criar o --db");
-        assert!(
-            stderr.lines().any(
-                |l| l.starts_with("lynx: fatal: embedder=candle requires") && l.contains(falta)
-            ),
-            "stderr sem a recusa do candle citando `{falta}`: {stderr}"
-        );
-    });
+    assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
+    assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
+    assert!(!db_criado, "a recusa não pode criar o --db");
+    assert!(
+        stderr
+            .lines()
+            .any(|l| l.starts_with("lynx: fatal: embedder=candle requires") && l.contains(falta)),
+        "stderr sem a recusa do candle citando `{falta}`: {stderr}"
+    );
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A1.4-3]")]
 fn a1_4_3_model_dir_vazio_falha_fechado_sem_criar_nada() {
     let dir = tempfile::tempdir().expect("diretório temporário");
     let pesos = tempfile::tempdir().expect("diretório de pesos vazio");
@@ -122,20 +114,17 @@ fn a1_4_3_model_dir_vazio_falha_fechado_sem_criar_nada() {
     } else {
         "--features candle"
     };
-    pendente("A1.4-3", || {
-        assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
-        assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
-        assert!(!db_criado, "a recusa não pode criar o --db");
-        assert!(pesos_vazio, "o --model-dir deveria continuar vazio");
-        assert!(
-            stderr.contains("lynx: fatal:") && stderr.contains(trecho),
-            "stderr sem `lynx: fatal:` e `{trecho}`: {stderr}"
-        );
-    });
+    assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
+    assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
+    assert!(!db_criado, "a recusa não pode criar o --db");
+    assert!(pesos_vazio, "o --model-dir deveria continuar vazio");
+    assert!(
+        stderr.contains("lynx: fatal:") && stderr.contains(trecho),
+        "stderr sem `lynx: fatal:` e `{trecho}`: {stderr}"
+    );
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A1.4-4]")]
 fn a1_4_4_mock_explicito_funciona_e_avisa_uma_vez() {
     let dir = tempfile::tempdir().expect("diretório temporário");
     let db = dir.path().join("lynx.db");
@@ -154,67 +143,65 @@ fn a1_4_4_mock_explicito_funciona_e_avisa_uma_vez() {
     let idx_err = texto(&idx.stderr);
     let qry_err = texto(&qry.stderr);
     let qry_out = texto(&qry.stdout);
-    pendente("A1.4-4", || {
-        assert_eq!(idx.status.code(), Some(0), "index stderr: {idx_err}");
-        assert_eq!(qry.status.code(), Some(0), "query stderr: {qry_err}");
-        for (modo, err) in [("index", &idx_err), ("query", &qry_err)] {
-            assert!(
-                err.contains("embedder=mock-sha256-384"),
-                "{modo}: stderr sem embedder=mock-sha256-384: {err}"
-            );
-            assert_eq!(
-                linhas_warn_mock(err),
-                1,
-                "{modo}: esperava exatamente uma linha `lynx: WARN embedder=mock`: {err}"
-            );
-        }
-        let v: serde_json::Value = serde_json::from_str(&qry_out)
-            .unwrap_or_else(|e| panic!("stdout não é um único objeto JSON ({e}): {qry_out}"));
-        assert_eq!(v["kind"], "lynx_query_hits", "stdout: {qry_out}");
-        assert!(!qry_out.contains("WARN"), "a linha WARN vazou no stdout");
-    });
+    assert_eq!(idx.status.code(), Some(0), "index stderr: {idx_err}");
+    assert_eq!(qry.status.code(), Some(0), "query stderr: {qry_err}");
+    for (modo, err) in [("index", &idx_err), ("query", &qry_err)] {
+        assert!(
+            err.contains("embedder=mock-sha256-384"),
+            "{modo}: stderr sem embedder=mock-sha256-384: {err}"
+        );
+        assert_eq!(
+            linhas_warn_mock(err),
+            1,
+            "{modo}: esperava exatamente uma linha `lynx: WARN embedder=mock`: {err}"
+        );
+    }
+    let v: serde_json::Value = serde_json::from_str(&qry_out)
+        .unwrap_or_else(|e| panic!("stdout não é um único objeto JSON ({e}): {qry_out}"));
+    assert_eq!(v["kind"], "lynx_query_hits", "stdout: {qry_out}");
+    assert!(!qry_out.contains("WARN"), "a linha WARN vazou no stdout");
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A1.4-5]")]
 fn a1_4_5_embedder_vazio_e_recusado() {
     let dir = tempfile::tempdir().expect("diretório temporário");
     let db = dir.path().join("lynx.db");
     let out = rodar(&["--db", s(&db), "--embedder", ""], Some(&amostra()));
     let stderr = texto(&out.stderr);
     let db_criado = db.exists();
-    pendente("A1.4-5", || {
-        assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
-        assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
-        assert!(!db_criado, "a recusa não pode criar o --db");
-        assert!(
-            stderr.contains("lynx: fatal: unknown embedder ''"),
-            "stderr: {stderr}"
-        );
-    });
+    assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
+    assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
+    assert!(!db_criado, "a recusa não pode criar o --db");
+    assert!(
+        stderr.contains("lynx: fatal: unknown embedder ''"),
+        "stderr: {stderr}"
+    );
 }
 
 #[test]
-#[should_panic(expected = "PENDENTE[A1.4-6]")]
 fn a1_4_6_help_mostra_padrao_candle() {
     let out = rodar(&["--help"], None);
     let stdout = texto(&out.stdout);
-    pendente("A1.4-6", || {
-        assert_eq!(out.status.code(), Some(0));
-        assert!(stdout.contains("[default: candle]"), "help: {stdout}");
-        assert!(!stdout.contains("[default: mock]"), "help: {stdout}");
-    });
+    assert_eq!(out.status.code(), Some(0));
+    assert!(stdout.contains("[default: candle]"), "help: {stdout}");
+    assert!(!stdout.contains("[default: mock]"), "help: {stdout}");
 }
 
 #[cfg(feature = "candle")]
 #[test]
-#[should_panic(expected = "PENDENTE[A1.4-7]")]
 fn a1_4_7_padrao_com_pesos_usa_candle() {
-    let pesos = comum::pesos_ou_pendente("A1.4-7");
+    let model_dir = match std::env::var("LYNX_MODEL_DIR") {
+        Ok(v) if !v.is_empty() => std::path::PathBuf::from(v),
+        _ => {
+            eprintln!("skip a1_4_7_padrao_com_pesos_usa_candle: set LYNX_MODEL_DIR to local all-MiniLM-L6-v2");
+            return;
+        }
+    };
+
     let dir = tempfile::tempdir().expect("diretório temporário");
     let db = dir.path().join("lynx.db");
     let idx = rodar(
-        &["--db", s(&db), "--model-dir", s(&pesos)],
+        &["--db", s(&db), "--model-dir", s(&model_dir)],
         Some(&amostra()),
     );
     let qry = rodar(
@@ -222,7 +209,7 @@ fn a1_4_7_padrao_com_pesos_usa_candle() {
             "--db",
             s(&db),
             "--model-dir",
-            s(&pesos),
+            s(&model_dir),
             "--query",
             "hello lynx sample",
         ],
@@ -231,28 +218,32 @@ fn a1_4_7_padrao_com_pesos_usa_candle() {
     let idx_err = texto(&idx.stderr);
     let qry_err = texto(&qry.stderr);
     let qry_out = texto(&qry.stdout);
-    pendente("A1.4-7", || {
-        assert_eq!(idx.status.code(), Some(0), "index stderr: {idx_err}");
-        assert_eq!(qry.status.code(), Some(0), "query stderr: {qry_err}");
-        for (modo, err) in [("index", &idx_err), ("query", &qry_err)] {
-            assert!(
-                err.contains("embedder=candle-minilm-l6-v2"),
-                "{modo}: stderr sem embedder=candle-minilm-l6-v2: {err}"
-            );
-            assert_eq!(linhas_warn_mock(err), 0, "{modo}: WARN do mock: {err}");
-        }
-        let v: serde_json::Value = serde_json::from_str(&qry_out)
-            .unwrap_or_else(|e| panic!("stdout não é um único objeto JSON ({e}): {qry_out}"));
-        assert_eq!(v["contract_version"], "1.0.0", "stdout: {qry_out}");
-        assert_eq!(v["kind"], "lynx_query_hits", "stdout: {qry_out}");
-    });
+    assert_eq!(idx.status.code(), Some(0), "index stderr: {idx_err}");
+    assert_eq!(qry.status.code(), Some(0), "query stderr: {qry_err}");
+    for (modo, err) in [("index", &idx_err), ("query", &qry_err)] {
+        assert!(
+            err.contains("embedder=candle-minilm-l6-v2"),
+            "{modo}: stderr sem embedder=candle-minilm-l6-v2: {err}"
+        );
+        assert_eq!(linhas_warn_mock(err), 0, "{modo}: WARN do mock: {err}");
+    }
+    let v: serde_json::Value = serde_json::from_str(&qry_out)
+        .unwrap_or_else(|e| panic!("stdout não é um único objeto JSON ({e}): {qry_out}"));
+    assert_eq!(v["contract_version"], "1.0.0", "stdout: {qry_out}");
+    assert_eq!(v["kind"], "lynx_query_hits", "stdout: {qry_out}");
 }
 
 #[cfg(feature = "candle")]
 #[test]
-#[should_panic(expected = "PENDENTE[A1.4-8]")]
 fn a1_4_8_indice_do_mock_e_recusado_pelo_padrao() {
-    let pesos = comum::pesos_ou_pendente("A1.4-8");
+    let model_dir = match std::env::var("LYNX_MODEL_DIR") {
+        Ok(v) if !v.is_empty() => std::path::PathBuf::from(v),
+        _ => {
+            eprintln!("skip a1_4_8_indice_do_mock_e_recusado_pelo_padrao: set LYNX_MODEL_DIR to local all-MiniLM-L6-v2");
+            return;
+        }
+    };
+
     let dir = tempfile::tempdir().expect("diretório temporário");
     let db = dir.path().join("lynx.db");
     let idx = rodar(&["--db", s(&db), "--embedder", "mock"], Some(&amostra()));
@@ -267,19 +258,17 @@ fn a1_4_8_indice_do_mock_e_recusado_pelo_padrao() {
             "--db",
             s(&db),
             "--model-dir",
-            s(&pesos),
+            s(&model_dir),
             "--query",
             "hello lynx sample",
         ],
         None,
     );
     let qry_err = texto(&qry.stderr);
-    pendente("A1.4-8", || {
-        assert_eq!(qry.status.code(), Some(1), "stderr: {qry_err}");
-        assert!(qry.stdout.is_empty(), "stdout deveria ser vazio");
-        assert!(
-            qry_err.contains("stale_index:embedder_mismatch"),
-            "stderr: {qry_err}"
-        );
-    });
+    assert_eq!(qry.status.code(), Some(1), "stderr: {qry_err}");
+    assert!(qry.stdout.is_empty(), "stdout deveria ser vazio");
+    assert!(
+        qry_err.contains("stale_index:embedder_mismatch"),
+        "stderr: {qry_err}"
+    );
 }
