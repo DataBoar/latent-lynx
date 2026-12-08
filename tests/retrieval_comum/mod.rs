@@ -32,8 +32,11 @@ pub struct QueryRecord {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SliceMetrics {
     pub n: usize,
+    #[serde(rename = "recall@1")]
     pub recall_at_1: f64,
+    #[serde(rename = "recall@5")]
     pub recall_at_5: f64,
+    #[serde(rename = "mrr@10")]
     pub mrr_at_10: f64,
 }
 
@@ -349,12 +352,12 @@ pub fn run_executor(
     latent_lynx::store::write_manifest(&conn, embed_model, weights_sha, &fingerprint_lines)
         .unwrap_or_else(|e| panic!("write_manifest: {e}"));
 
-    // Run queries: use embed (since embed_query doesn't exist yet, per design "as consultas com embed, que é o que existe")
+    // Run queries: use embed_query (query mode, applies query_prefix per model registry)
     let mut rankings = HashMap::new();
     for q in queries {
         let query_vec = embedder
-            .embed(&q.texto)
-            .unwrap_or_else(|e| panic!("embed query {}: {e}", q.qid));
+            .embed_query(&q.texto)
+            .unwrap_or_else(|e| panic!("embed_query {}: {e}", q.qid));
         let hits = query(&conn, &query_vec, 10).unwrap_or_else(|e| panic!("query {}: {e}", q.qid));
         let ranked_ids: Vec<String> = hits.into_iter().map(|h| h.id).collect();
         rankings.insert(q.qid.clone(), ranked_ids);
