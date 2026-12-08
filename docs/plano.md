@@ -122,5 +122,6 @@ Neste projeto, o "cliente" é o próprio operador (usuário).
 
 ### Em aberto
 - **P1:** O corte da 0.1.0 espera o `kp-lynx-query` estar no contrato 1.0.0? **Suposição:** não; a nota de lançamento registra isso como dependência do consumidor. *Dependem: M1.3, R3.*
-- **Pa (M5.1):** a suíte de retrieval pode usar as notas reais do operador? **Resposta:** sim ("Claro q pode usar minhas notas reais", pelo usuário, no chat, 2026-12-08). *Revisados: M5.1 ganha a 2ª fatia, fora do repositório e opcional, como o desenho já prevê (D5.1, linha 262); a fixture versionada continua escrita à mão; a regra de escolha não muda. Em aberto (Pc): o caminho das notas, a informar pelo operador; até lá a fatia lê o caminho de uma variável de ambiente.*
+- **Pa (M5.1):** a suíte de retrieval pode usar as notas reais do operador? **Resposta:** sim ("Claro q pode usar minhas notas reais", pelo usuário, no chat, 2026-12-08), **restringida pela Pc**.
+- **Pc (M5.1):** de onde vêm as notas da 2ª fatia? **Resposta:** NÃO usar notas privadas do operador (vault ou memória): o repo é público e a suíte vai junto. A 2ª fatia usa texto pt-BR já público (ex.: os `*.pt_BR.md` de DataBoar/data-boar e FabioLeitao/hitl-review-graph), com atribuição e licença conferidas, ou texto sintético escrito para a suíte (pelo usuário, via Owl, 2026-12-08). *Revisados: M5.1 (2ª fatia versionável, sem variável de caminho privado; a regra de escolha não muda).*
 - **Pb (M5.1):** limiares da regra de escolha. **Suposição:** +0,10 de MRR em pt-BR e no máximo −0,05 em inglês; mudam só antes da medição.

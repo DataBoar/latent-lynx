@@ -28,3 +28,4 @@ O usuário, que neste projeto faz o papel de cliente, aprovou o plano no chat em
 ## Respostas de 2026-12-08
 
 - **Pa:** a suíte de retrieval da M5.1 (#56) pode usar as notas reais do operador: sim ("Claro q pode usar minhas notas reais", pelo usuário, no chat, 2026-12-08).
+- **Pc:** a 2ª fatia da suíte NÃO usa notas privadas do operador (vault ou memória), porque o repo é público; usa texto pt-BR público (ex.: `*.pt_BR.md` de DataBoar/data-boar e FabioLeitao/hitl-review-graph) com atribuição e licença conferidas, ou texto sintético (pelo usuário, via Owl, 2026-12-08).
