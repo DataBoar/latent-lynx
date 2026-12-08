@@ -12,6 +12,9 @@ permissions:
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - ".claude/agent-memory/**"
   pull_request:
     branches: [main]
 
@@ -44,6 +47,12 @@ jobs:
 
       - name: cargo clippy (deny warnings)
         run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: cargo check (candle feature)
+        run: cargo check --all-targets --features candle --locked
+
+      - name: cargo clippy (candle feature)
+        run: cargo clippy --all-targets --features candle --locked -- -D warnings
 
       - name: Install cargo-audit and cargo-deny
         run: |
