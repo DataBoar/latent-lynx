@@ -15,3 +15,10 @@ O entendimento, com 4 entregas (M1 a M4) e as suposições P1 a P3, foi aprovado
 ## 2026-12-07 — Aprovação do plano
 
 O usuário, que neste projeto faz o papel de cliente, aprovou o plano no chat em 2026-12-07 ("plano aprovado").
+
+## 2026-12-07 — Respostas do formulário r1 (pelo usuário, no chat)
+
+- **P2:** o ADR-0003 está aceito.
+- **P4:** "NADA de MOCK": o binário publicado é o real, com `--features candle` e busca semântica. Não se gasta tempo publicando binário `mock`.
+- **P3:** o usuário não sabe o formato. O PM confere no keen-platypus como está o finding-set (#321) e se ele está na fila de plans ou de issues.
+- **P1:** sem resposta; vale a suposição.
