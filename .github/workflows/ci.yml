@@ -12,6 +12,9 @@ permissions:
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - ".claude/agent-memory/**"
   pull_request:
     branches: [main]
 

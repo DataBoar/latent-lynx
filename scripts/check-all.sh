@@ -4,7 +4,7 @@
 # Quarta porta do rollout (robin#53, sdk#39, stoat#24). Mesmo contrato de saida:
 #   0 tudo verificado · 1 alguma falhou · 2 nada falhou MAS faltou ferramenta
 #
-# Proprio DESTE repo: crate unico na raiz, SEM workspace e SEM deny.toml -- o
+# Proprio DESTE repo: crate unico na raiz, SEM workspace -- deny.toml existe;
 # `cargo deny` so roda se o deny.toml existir, senao seria falha por ausencia de
 # config, nao por problema real. CI remoto: `.github/workflows/ci.yml` (cargo)
 # e `osv-scanner.yml`. Este script e o SSOT local (issue #15).
@@ -47,6 +47,12 @@ if [ "$SEC_ONLY" -eq 0 ]; then
   _run "cargo test"        cargo test --all-targets --locked
   _run "cargo clippy"      cargo clippy --all-targets --locked -- -D warnings
   _run "cargo clippy (candle)" cargo clippy --all-targets --features candle --locked -- -D warnings
+  if [ -n "${LYNX_MODEL_DIR:-}" ] && [ -d "$LYNX_MODEL_DIR" ]; then
+    _run "cargo test (candle, pesos)" cargo test --features candle --locked --test minilm_parity --test quati_candle_e2e
+  else
+    printf '\033[33m    cargo test (candle, pesos): LYNX_MODEL_DIR ausente — nao verificado (isto NAO e aprovacao)\033[0m\n' >&2
+    AUSENTES+=("LYNX_MODEL_DIR")
+  fi
   _need cargo-audit && _run "cargo audit" cargo audit
   if [ -f deny.toml ]; then
     _need cargo-deny && _run "cargo deny" cargo deny check advisories bans licenses sources
