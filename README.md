@@ -127,6 +127,7 @@ Contrato de saída: **exit 0** = tudo verificado, sem falha · **exit 1** = acho
 ## Documentação
 
 - Onboarding guiado: [`docs/onboarding.md`](docs/onboarding.md) · [`docs/onboarding.pt_BR.md`](docs/onboarding.pt_BR.md)
+- Release CI: [`docs/ops/RELEASE.md`](docs/ops/RELEASE.md)
 
 ## Origem
 Ideia proposta pela **Gemini** (análise de export RAG do quati) → ground-truth verificado por **Claude Code** (campo `.jsonl` = `excerpt` confirmado no `inv.ps1`; `rust-bert`→`candle` corrigido) → decidido pelo **operador** (HITL). Padrão **A.I.I.D.C.O.B.P.P.**: cada modelo pega um detalhe distinto.
