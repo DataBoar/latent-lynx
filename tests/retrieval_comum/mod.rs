@@ -4,9 +4,12 @@
 //! `retrieval_suite.rs` (requires `candle` feature and weights).
 #![allow(dead_code)]
 
+use latent_lynx::embed::make_embedder;
+use latent_lynx::store::{open, query, upsert, DocumentUpsert};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
+use tempfile::NamedTempFile;
 
 /// A single document in the retrieval corpus.
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -295,13 +298,69 @@ pub fn escolher(resultados: &Resultados) -> Option<String> {
 }
 
 /// Executor: runs the retrieval suite against a model.
-/// SKELETON for now - will be implemented in the next increment.
+/// Indexes the corpus using `embed` (document/passage), queries using `embed` (since embed_query doesn't exist yet).
+/// Returns rankings: HashMap<qid, Vec<doc_id>> where doc_ids are sorted by distance (closest first).
 pub fn run_executor(
-    _model_dir: &Path,
-    _queries: &[QueryRecord],
-    _corpus: &[CorpusRecord],
+    model_dir: &Path,
+    queries: &[QueryRecord],
+    corpus: &[CorpusRecord],
 ) -> HashMap<String, Vec<String>> {
-    todo!("D5.1-4: executor not yet implemented")
+    // Create embedder
+    let embedder =
+        make_embedder("candle", Some(model_dir)).unwrap_or_else(|e| panic!("make_embedder: {e}"));
+
+    // Create temporary database
+    let tmp = NamedTempFile::new().unwrap_or_else(|e| panic!("tempfile: {e}"));
+    let conn = open(tmp.path()).unwrap_or_else(|e| panic!("open db: {e}"));
+
+    // Index corpus: use embed (document/passage mode)
+    for rec in corpus {
+        let vector = embedder
+            .embed(&rec.excerpt)
+            .unwrap_or_else(|e| panic!("embed {}: {e}", rec.id));
+        let excerpt_hash = {
+            use sha2::{Digest, Sha256};
+            hex::encode(Sha256::digest(rec.excerpt.as_bytes()))
+        };
+        let doc = DocumentUpsert {
+            path: rec.id.clone(),
+            excerpt: rec.excerpt.clone(),
+            excerpt_hash,
+            source_hash: None,
+            chunk_index: 0,
+            parent_id: None,
+        };
+        upsert(&conn, &doc, &vector).unwrap_or_else(|e| panic!("upsert {}: {e}", rec.id));
+    }
+
+    // Write manifest (required for query to work with check_index_fresh if needed)
+    // We don't have the weights_sha256 here, but the test doesn't check freshness
+    // Let's get it from the embedder if available
+    let embed_model = embedder.name();
+    let weights_sha = embedder.weights_sha256();
+    let fingerprint_lines: Vec<String> = corpus
+        .iter()
+        .map(|rec| {
+            use sha2::{Digest, Sha256};
+            let excerpt_hash = hex::encode(Sha256::digest(rec.excerpt.as_bytes()));
+            format!("{}\t\t{}", rec.id, excerpt_hash)
+        })
+        .collect();
+    latent_lynx::store::write_manifest(&conn, embed_model, weights_sha, &fingerprint_lines)
+        .unwrap_or_else(|e| panic!("write_manifest: {e}"));
+
+    // Run queries: use embed (since embed_query doesn't exist yet, per design "as consultas com embed, que é o que existe")
+    let mut rankings = HashMap::new();
+    for q in queries {
+        let query_vec = embedder
+            .embed(&q.texto)
+            .unwrap_or_else(|e| panic!("embed query {}: {e}", q.qid));
+        let hits = query(&conn, &query_vec, 10).unwrap_or_else(|e| panic!("query {}: {e}", q.qid));
+        let ranked_ids: Vec<String> = hits.into_iter().map(|h| h.id).collect();
+        rankings.insert(q.qid.clone(), ranked_ids);
+    }
+
+    rankings
 }
 
 #[cfg(test)]
