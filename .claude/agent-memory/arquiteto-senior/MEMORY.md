@@ -1,0 +1,1 @@
+- [Pontos frágeis](project_pontos_frageis.md) — clone sujo/plumbing, base ausente, ADRs em docs/adr, P-A candle, CI sem paths-ignore
