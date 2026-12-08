@@ -52,6 +52,10 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 - **M1.4** Embedder padrão da CLI passa a ser `candle` (o `mock` fica só para testes, atrás de opção explícita), com mensagem clara quando faltar `--model-dir`. *(R3; depende de F0.3; depende de P5; pedida pelo arquiteto-senior no PR #47)*
 - M1.3 passa a depender também de M1.4.
 
+### M5: embedder multilíngue para pt-BR (issue #56) — prioridade antes da M2
+*Ordem do operador em 2026-12-08: a M5 vem antes da M2 (SBOMs), que espera. Um PR épico só, com a memória do PM dentro.*
+- **M5.1** Suíte de retrieval (pt-BR e en, recall@k e MRR) com o baseline do MiniLM-L6; candidato multilíngue de 384 dim (`paraphrase-multilingual-MiniLM-L12-v2` ou `multilingual-e5-small`) carregado pelo `candle`; id e hash do modelo gravados no DB, falha fechada em `--query` com outro modelo; README e `models/README.md` atualizados. *(issue #56)*
+
 ### M2: SBOMs e procedência (issue #21)
 - **M2.1** Aceitar o ADR-0003 (decisão do usuário). *(depende de P2)*
 - **M2.2** Gerar o SBOM das dependências Cargo, determinístico. *(R6)*
