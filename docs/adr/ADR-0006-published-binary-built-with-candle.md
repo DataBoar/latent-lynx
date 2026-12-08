@@ -8,6 +8,7 @@
 ## Status history
 
 - **2026-12-07:** Accepted — the operator answered question P4 of the plan in the chat: "NADA de MOCK" (no mock); the Release publishes the real binary built with `--features candle`. Recorded in latent-lynx#48 (task F0.4). Decision DM1.2-e of the M1.2 design (PR #47).
+- **2026-12-07:** P5 answered by the operator: yes, the CLI default changes to `candle`, and the mock stays only for the tests ("esse pode ser mock"). Implemented by task M1.4 (latent-lynx#50). The design decisions are in ADR-0007.
 
 ## Context
 
@@ -20,7 +21,7 @@ ADR-0001 put the real MiniLM embedder behind the Cargo feature `candle` and kept
 3. **The mock is a test tool, not a product.** The default build without `candle` stays, so the CI and the tests that do not need the weights run without them (R5). No published artifact, README line, or release note presents the mock as what the product does.
 4. **The runtime SBOM records the `candle` feature set** of the published artifact (amendment to ADR-0003, item 3).
 
-## Open question
+## Open question (answered 2026-12-07, see Status history and ADR-0007)
 
 - **P5 (open):** does the CLI default for `--embedder` change from `mock` to `candle` in 0.1.0? Working assumption: yes, by the same answer. Without `--embedder`, the CLI uses `candle` and fails closed with a clear message when `--model-dir` is missing, and the mock is only reachable through an explicit option (task M1.4, latent-lynx#50). If the answer is no, M1.4 is dropped, and the README keeps describing the `mock` default as a CLI fact, never as the published binary.
 

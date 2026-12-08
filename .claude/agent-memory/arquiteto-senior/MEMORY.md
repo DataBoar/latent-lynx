@@ -1,0 +1,3 @@
+- [Pontos frágeis](project_pontos_frageis.md) — clone sujo/plumbing, ADRs em docs/adr, P4/P5 candle, CI sem paths-ignore
+- [Consumidores da CLI no keen-platypus](project_consumidores_cli.md) — kp-lynx-query e kp-striker; conferir antes de mudar flag/padrão/mensagem
+- [PR de épico para desenhos](feedback_pr_epico.md) — desenhos do mesmo milestone num PR só; entrar no PR aberto
