@@ -123,8 +123,12 @@ def _f32(x: float) -> float:
 def legacy_canary() -> int:
     try:
         import numpy as np
-        import sentence_transformers
-        from sentence_transformers import SentenceTransformer
+
+        # sentence-transformers is optional: it only exists under
+        # `uv run --with sentence-transformers` (fixtures README), never in the repo's
+        # environment, so pyright cannot resolve it. The ignore is per line and names the rule.
+        import sentence_transformers  # pyright: ignore[reportMissingImports]
+        from sentence_transformers import SentenceTransformer  # pyright: ignore[reportMissingImports]
     except ImportError as e:
         print(f"missing dependency: {e}", file=sys.stderr)
         return 2
@@ -143,7 +147,7 @@ def legacy_canary() -> int:
         "model_dir_note": "generated from operator bundle; weights not in git",
         "sentence_transformers_version": sentence_transformers.__version__,
         "embedding_dim": int(vec.shape[0]),
-        "embedding": [float(x) for x in vec.tolist()],
+        "embedding": [float(x) for x in np.ravel(vec)],
         "tolerance": {
             "min_cosine_similarity": 0.999,
             "max_abs_diff_note": "filled after first Rust vs ST comparison",
@@ -161,11 +165,15 @@ def legacy_canary() -> int:
 def multi_text(args: argparse.Namespace) -> int:
     try:
         import numpy as np
-        import sentence_transformers
+
+        # sentence-transformers, torch and transformers are optional: they only exist under
+        # `uv run --with sentence-transformers` (fixtures README), never in the repo's
+        # environment, so pyright cannot resolve them. The ignore is per line and names the rule.
+        import sentence_transformers  # pyright: ignore[reportMissingImports]
         import tokenizers
-        import torch
-        import transformers
-        from sentence_transformers import SentenceTransformer, models
+        import torch  # pyright: ignore[reportMissingImports]
+        import transformers  # pyright: ignore[reportMissingImports]
+        from sentence_transformers import SentenceTransformer, models  # pyright: ignore[reportMissingImports]
     except ImportError as e:
         print(f"missing dependency: {e}", file=sys.stderr)
         return 2
