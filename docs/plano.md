@@ -41,6 +41,8 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 - **F0.1** `docs/operacao.md` com o modo do projeto e a proteção do `main` conferida. *(gestão)*
 - **F0.2** Atualizar as dependências com aviso do OSV (`zip` 8.6.0→9.x, `libsqlite3-sys`, `serde_json`, `rustix`) até o OSV ficar verde sem afrouxar o `osv-scanner.toml`. *(R15; aberta pelo PM em 2026-12-07: o OSV falhou no PR #30 por avisos novos sobre o `Cargo.lock` do `main`)*
 - **F0.3** Corrigir `tests/quati_candle_e2e.rs` (API antiga do `store::upsert`/`QueryHitRow`) e compilar a feature `candle` no gate. *(R5; encontrada pelo backend-dev-senior no PR #45)*
+- **F0.4** Base da arquitetura (`docs/arquitetura.md`, `docs/decisoes.md`), com a marca de teste de aceitação pendente em Rust. *(pedida pelo arquiteto-senior no PR #47)*
+- **F0.5** `paths-ignore` de docs no CI e correção do comentário do `check-all`. *(trilha rápida; pedida pelo arquiteto-senior no PR #47)*
 
 ### M1: versão 0.1.0 (issue #26)
 - **M1.1** Conferir o README e o CHANGELOG contra o código; ajustar a seção "v0.1 scope" e as 4 ressalvas. *(R1)*
@@ -110,4 +112,5 @@ _(nenhuma)_
 ### Em aberto
 - **P1:** O corte da 0.1.0 espera o `kp-lynx-query` estar no contrato 1.0.0? **Suposição:** não; a nota de lançamento registra isso como dependência do consumidor. *Dependem: M1.3, R3.*
 - **P2:** O ADR-0003 é aceito do jeito que está proposto? **Suposição:** sim; a aceitação é do usuário (o ADR diz "Do not self-accept"). *Dependem: M2.1 e, indiretamente, M2.2 a M2.5.*
+- **P4:** O binário da Release sai só com as features padrão (`mock`, sem busca semântica) ou também numa versão com `--features candle`? **Suposição:** só as padrão, como no ADR-0003. *Dependem: M1.2, M1.3, M2.3.*
 - **P3:** O formato do finding-set do KP#321 ainda vai mudar? **Suposição:** sim, então a M3 começa pelo desenho do contrato (M3.1). *Dependem: M3.1, M3.2, T3.1 a T3.3.*
