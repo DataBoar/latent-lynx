@@ -53,11 +53,11 @@ Run from crate root; narrate stderr vs stdout.
 # Clean DB
 rm -f /tmp/lynx-brownbag.db
 
-# Index fixture (show skips on bad lines)
-cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx-brownbag.db
+# Index fixture (show skips on bad lines) — test mode with mock embedder
+cargo run -- --embedder mock --input fixtures/sample.jsonl --db /tmp/lynx-brownbag.db
 
-# Query — stdout is ONLY the JSON envelope
-cargo run -- --db /tmp/lynx-brownbag.db --query "hello lynx sample" --top-k 3
+# Query — stdout is ONLY the JSON envelope — test mode with mock embedder
+cargo run -- --embedder mock --db /tmp/lynx-brownbag.db --query "hello lynx sample" --top-k 3
 ```
 
 Expected talking beats:

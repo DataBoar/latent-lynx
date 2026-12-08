@@ -47,6 +47,8 @@ Lab override: `--allow-stale-index` prints `lynx: WARN stale_index:…` and cont
 
 Re-index after upgrading Lynx or switching embedder/mock vs candle.
 
+**Nota:** um índice gravado pelo padrão antigo (`MockEmbedder`, `embed_model = mock-sha256-384`) é recusado pelo padrão novo (`CandleEmbedder`) com `stale_index:embedder_mismatch`. Reindexe com o `candle` ou consulte com `--embedder mock`.
+
 ## Consumer coordination
 
 **Keen Platypus `kp-lynx-query`** (and any subprocess parser) must be updated to read the wrapped envelope instead of a bare `[{path,distance}]` array. That is a **separate coordination follow-up**, not part of the Lynx #22 slice.

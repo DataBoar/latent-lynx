@@ -52,9 +52,9 @@ Na raiz do crate; narrar stderr vs stdout.
 ```bash
 rm -f /tmp/lynx-brownbag.db
 
-cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx-brownbag.db
+cargo run -- --embedder mock --input fixtures/sample.jsonl --db /tmp/lynx-brownbag.db
 
-cargo run -- --db /tmp/lynx-brownbag.db --query "hello lynx sample" --top-k 3
+cargo run -- --embedder mock --db /tmp/lynx-brownbag.db --query "hello lynx sample" --top-k 3
 ```
 
 Batidas esperadas:
