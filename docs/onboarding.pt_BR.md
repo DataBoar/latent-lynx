@@ -28,7 +28,7 @@ Filosofia e gênese: [`DOUTRINA.md`](../DOUTRINA.md), [`docs/adr/ADR-0000`](adr/
 | Ferramenta | Verificação | Motivo |
 |------------|-------------|--------|
 | Toolchain Rust | `rustc --version`, `cargo --version` | Build e execução ([`Cargo.toml`](../Cargo.toml)) |
-| Rede | Não necessária no quickstart | Build default usa `MockEmbedder`; sem download de pesos |
+| Rede | Não necessária no quickstart | Build default usa `CandleEmbedder` (precisa `--model-dir`); testes usam `--embedder mock` |
 
 Clone o repositório e `cd` na raiz do crate. Os comandos abaixo assumem esse diretório.
 
@@ -42,16 +42,34 @@ Igual aos exemplos do [`README.md`](../README.md). Use um caminho de DB descart�
 cargo test
 ```
 
-### 2. Indexar o fixture de exemplo
+### 2. Indexar o fixture de exemplo (semântico, com pesos)
 
 ```bash
-cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx.db
+cargo run --features candle -- --model-dir "$LYNX_MODEL_DIR" --input fixtures/sample.jsonl --db /tmp/lynx.db
 ```
 
-**Stderr observado** (execução representativa neste repo; caminhos podem variar):
+### 2b. Indexar o fixture de exemplo (só teste, não semântico)
+
+```bash
+cargo run -- --embedder mock --input fixtures/sample.jsonl --db /tmp/lynx.db
+```
+
+**Stderr observado** (execução representativa neste repo com `--embedder mock`; caminhos podem variar):
 
 ```text
+lynx: WARN embedder=mock is a test tool (deterministic, not semantic search)
 lynx: embedder=mock-sha256-384 db=/tmp/lynx.db
+lynx: skip (meta)
+lynx: skip (excerptStatus != EXCERPT_OK)
+lynx: skip (malformed json: key must be a string at line 1 column 2)
+lynx: skip (empty or missing excerpt)
+lynx: done accepted=2 stored=2
+```
+
+**Stderr observado** (execução semântica com `--features candle --model-dir "$LYNX_MODEL_DIR"`):
+
+```text
+lynx: embedder=candle-minilm-l6-v2 db=/tmp/lynx.db
 lynx: skip (meta)
 lynx: skip (excerptStatus != EXCERPT_OK)
 lynx: skip (malformed json: key must be a string at line 1 column 2)
@@ -62,16 +80,29 @@ lynx: done accepted=2 stored=2
 O fixture inclui linhas inválidas de propósito; o Lynx **pula** e continua
 ([`src/input.rs`](../src/input.rs) `iter_jsonl_limited`, [`fixtures/sample.jsonl`](../fixtures/sample.jsonl)).
 
-### 3. Consulta (KNN)
+### 3. Consulta (KNN, semântico com pesos)
 
 ```bash
-cargo run -- --db /tmp/lynx.db --query "hello lynx sample" --top-k 3
+cargo run --features candle -- --model-dir "$LYNX_MODEL_DIR" --db /tmp/lynx.db --query "hello lynx sample" --top-k 3
 ```
 
-**Stderr observado:**
+### 3b. Consulta (KNN, só teste, não semântico)
+
+```bash
+cargo run -- --embedder mock --db /tmp/lynx.db --query "hello lynx sample" --top-k 3
+```
+
+**Stderr observado** (execução de teste com `--embedder mock`):
 
 ```text
+lynx: WARN embedder=mock is a test tool (deterministic, not semantic search)
 lynx: query mode embedder=mock-sha256-384 db=/tmp/lynx.db top_k=3
+```
+
+**Stderr observado** (execução semântica com `--features candle --model-dir "$LYNX_MODEL_DIR"`):
+
+```text
+lynx: query mode embedder=candle-minilm-l6-v2 db=/tmp/lynx.db top_k=3
 ```
 
 **Stdout observado** (um objeto JSON + newline; resumido):
@@ -87,10 +118,16 @@ lynx: query mode embedder=mock-sha256-384 db=/tmp/lynx.db top_k=3
 ([`src/main.rs`](../src/main.rs) `run_query`). Envelope completo: [`README.md`](../README.md) § Contrato `--query`
 e [`docs/ops/QUERY_AND_INDEX_MANIFEST.md`](ops/QUERY_AND_INDEX_MANIFEST.md).
 
-Pipe opcional (stdin em vez de `--input`):
+Pipe opcional (stdin em vez de `--input`; semântico com pesos):
 
 ```bash
-cat fixtures/sample.jsonl | cargo run -- --db /tmp/lynx.db
+cat fixtures/sample.jsonl | cargo run --features candle -- --model-dir "$LYNX_MODEL_DIR" --db /tmp/lynx.db
+```
+
+Pipe opcional (só teste, não semântico):
+
+```bash
+cat fixtures/sample.jsonl | cargo run -- --embedder mock --db /tmp/lynx.db
 ```
 
 ## Pipeline: JSONL → embeddings → sqlite-vec → KNN
@@ -110,8 +147,8 @@ Fluxo que o CLI implementa ([`src/main.rs`](../src/main.rs)):
            ▼
   ┌─────────────────────────────────────┐
   │ Embed: Embedder::embed (384-d)      │  src/embed.rs
-  │  • default: MockEmbedder          │  make_embedder
-  │  • opt-in: CandleEmbedder         │
+  │  • default: CandleEmbedder (feature `candle`, `--model-dir`) │  make_embedder
+  │  • só teste: MockEmbedder (`--embedder mock`) │
   └─────────────────────────────────────┘
            │ Vec<f32>
            ▼
@@ -162,7 +199,8 @@ Não use retrieval com mock como prova de qualidade semântica.
 
 | Tópico | Realidade neste repo |
 |--------|----------------------|
-| Embedder default | **`MockEmbedder`** (`mock-sha256-384`): floats derivados de SHA-256, **não** semântica MiniLM ([`src/embed.rs`](../src/embed.rs), [`CHANGELOG.md`](../CHANGELOG.md)) |
+| Embedder default | **`CandleEmbedder`** (`candle-minilm-l6-v2`): semântica MiniLM real, feature `candle`, `--model-dir` com safetensors locais; **sem download silencioso** ([`src/embed.rs`](../src/embed.rs), [`CHANGELOG.md`](../CHANGELOG.md)) |
+| Embedder só teste | **`MockEmbedder`** (`mock-sha256-384`): floats derivados de SHA-256, **não** semântica MiniLM; `--embedder mock` explícito ([`src/embed.rs`](../src/embed.rs), [`CHANGELOG.md`](../CHANGELOG.md)) |
 | Retrieval semântico | **`CandleEmbedder`**: `all-MiniLM-L6-v2`, feature `candle`, `--model-dir` com safetensors locais; **sem download silencioso** ([`Cargo.toml`](../Cargo.toml), [`src/embed.rs`](../src/embed.rs)) |
 | Escopo da versão | **0.1.0** — retrieval air-gapped, índice stale falha fechado; limites em [`CHANGELOG.md`](../CHANGELOG.md) |
 | Consumidores | Integração conhecida: Keen Platypus Stage 5 (`kp-lynx-query`) no [`README.md`](../README.md) — coordenação do envelope em [`docs/ops/QUERY_AND_INDEX_MANIFEST.md`](ops/QUERY_AND_INDEX_MANIFEST.md) |

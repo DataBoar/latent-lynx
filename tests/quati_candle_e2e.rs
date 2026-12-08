@@ -72,8 +72,15 @@ fn quati_jsonl_candle_index_and_knn_retrieval() {
             .embed(&rec.excerpt)
             .unwrap_or_else(|e| panic!("embed {}: {e}", rec.path));
         let hash = excerpt_hash(&rec.excerpt);
-        store::upsert(&conn, &rec.path, &hash, rec.source_hash.as_deref(), &vector)
-            .unwrap_or_else(|e| panic!("upsert {}: {e}", rec.path));
+        let doc = store::DocumentUpsert {
+            path: rec.path.clone(),
+            excerpt: rec.excerpt.clone(),
+            excerpt_hash: hash,
+            source_hash: rec.source_hash.clone(),
+            chunk_index: 0,
+            parent_id: None,
+        };
+        store::upsert(&conn, &doc, &vector).unwrap_or_else(|e| panic!("upsert {}: {e}", rec.path));
         stored += 1;
     }
     assert!(
@@ -90,7 +97,7 @@ fn quati_jsonl_candle_index_and_knn_retrieval() {
     assert!(!hits.is_empty(), "KNN returned no hits");
     if expected.tolerance.nearest_must_be_first {
         assert_eq!(
-            hits[0].0, expected.expected_nearest_path,
+            hits[0].id, expected.expected_nearest_path,
             "nearest path mismatch; hits={hits:?}"
         );
     }
@@ -101,7 +108,7 @@ fn quati_jsonl_candle_index_and_knn_retrieval() {
         && hits.len() >= 2
     {
         assert!(
-            hits[0].1 < hits[1].1,
+            hits[0].distance < hits[1].distance,
             "expected strictly increasing L2 distance; hits={hits:?}"
         );
     }

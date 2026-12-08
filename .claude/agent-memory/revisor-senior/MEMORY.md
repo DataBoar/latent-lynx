@@ -1,0 +1,2 @@
+- [Padrões de erro](padroes_de_erro.md) — regressão que para na pré-checagem, formato só por literal, TDD por tarefa no PR único, gate candle
+- [Fluxo de revisão](fluxo_revisao.md) — PR único, cego sem as rodadas anteriores, cyber por SHA

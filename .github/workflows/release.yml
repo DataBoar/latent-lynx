@@ -1,0 +1,111 @@
+# Release: build com --features candle na tag, publica GitHub Release (M1.2 #34).
+#
+# Gatilho SÓ por push de tags v*. Runner fixo, toolchain fixa, permissão mínima.
+# A lógica de release fica em scripts/release/*.sh (ADR-0003), o workflow só orquestra.
+# Third-party Action pinned to full commit SHA (tag in comment).
+
+name: Release
+
+permissions: {}
+
+on:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUST_TOOLCHAIN: 1.100.1
+  TARGET: x86_64-unknown-linux-gnu
+
+jobs:
+  release:
+    name: Build, verify, package and publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout (fetch all history for ancestry check)
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Extract version from Cargo.toml
+        id: cargo_version
+        run: |
+          VERSION=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Validate tag (format, version, ancestry, CHANGELOG)
+        id: check_tag
+        env:
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          CARGO_VERSION: ${{ steps.cargo_version.outputs.version }}
+        run: |
+          TAG_VERSION=$(scripts/release/check-tag.sh "${GITHUB_REF_NAME}" "${CARGO_VERSION}" CHANGELOG.md)
+          echo "tag_version=$TAG_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check tag commit is ancestor of origin/main
+        run: |
+          git merge-base --is-ancestor "${GITHUB_SHA}" origin/main
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install "${RUST_TOOLCHAIN}" --profile minimal --no-self-update
+          rustup default "${RUST_TOOLCHAIN}"
+          rustc --version --verbose
+
+      - name: cargo test (release, candle)
+        run: |
+          rustup run "${RUST_TOOLCHAIN}" cargo test --release --locked --features candle --target "${TARGET}"
+
+      - name: cargo build (release, candle)
+        run: |
+          rustup run "${RUST_TOOLCHAIN}" cargo build --release --locked --features candle --target "${TARGET}"
+
+      - name: Generate release notes
+        id: notes
+        run: |
+          NOTES_FILE=$(mktemp)
+          scripts/release/notes.sh "${GITHUB_REF_NAME}" CHANGELOG.md > "$NOTES_FILE"
+          echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test binary
+        env:
+          TAG_VERSION: ${{ steps.check_tag.outputs.tag_version }}
+        run: |
+          scripts/release/smoke.sh "target/${TARGET}/release/latent-lynx" "${TAG_VERSION}"
+
+      - name: Package artifacts
+        id: package
+        run: |
+          DIST_DIR="${RUNNER_TEMP}/dist"
+          scripts/release/package.sh "${GITHUB_REF_NAME}" "${TARGET}" "target/${TARGET}/release/latent-lynx" "$DIST_DIR"
+          echo "dist_dir=$DIST_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IS_PRERELEASE: ${{ contains(github.ref_name, '-rc.') }}
+          TAG_VERSION: ${{ steps.check_tag.outputs.tag_version }}
+          DIST_DIR: ${{ steps.package.outputs.dist_dir }}
+          NOTES_FILE: ${{ steps.notes.outputs.notes_file }}
+        run: |
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            gh release create "${GITHUB_REF_NAME}" \
+              --verify-tag \
+              --title "${GITHUB_REF_NAME}" \
+              --notes-file "${NOTES_FILE}" \
+              --prerelease --latest=false \
+              "${DIST_DIR}"/*
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --verify-tag \
+              --title "${GITHUB_REF_NAME}" \
+              --notes-file "${NOTES_FILE}" \
+              "${DIST_DIR}"/*
+          fi

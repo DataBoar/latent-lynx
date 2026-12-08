@@ -1,6 +1,6 @@
 # ADR-0003 — Dual CycloneDX SBOM and build provenance (Rust, no container)
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date (UTC):** 2026-10-02
 - **Authors:** Fabio Leitao
 - **Deciders:** Fabio Leitao
@@ -8,6 +8,18 @@
 ## Status history
 
 - **2026-10-02:** Proposed — latent-lynx#21. Adapts data-boar ADR-0003 / data-boar#1950 and the dual-SBOM class already used in keen-platypus ADR-0010. This file is the plan. It does not add generators, workflows, or committed SBOM JSON. Do not self-accept.
+- **2026-12-07:** Accepted by the operator (Fabio Leitao), answering question P2 of the plan: accepted as proposed. The answer is recorded in `docs/plano.md` (commit 4b76cb6, PR #30). Written here by the arquiteto-senior in task M2.1 (latent-lynx#36), which fulfils the Consequences line "stays Proposed until the operator writes Accepted". Amended the same day, after the operator's answer to P4 (see below).
+
+## Amendment 2026-12-07 (P4: the published binary is built with `candle`)
+
+The operator answered P4: "NADA de MOCK" — the GitHub Release publishes the real binary built with `--features candle` (ADR-0006). Item 3 below was written for the default build, without `candle`. For the published artifact, read it as follows:
+
+- The runtime BOM (`sbom/sbom-runtime.cdx.json`) describes the binary the Release ships. Its feature set is `candle`, not the default.
+- The `candle-*` crates and `tokenizers` that the `candle` feature links are part of what ships. They are in the application BOM through `Cargo.lock`, and the runtime BOM states the `candle` feature set that pulls them in.
+- The model weights (`*.safetensors`) are still not components of either BOM. The Release does not ship them (ADR-0006), so this amendment does not invent that component.
+- The default build without `candle` still exists for the CI and the tests (R5). It is not a distributable, so it gets no runtime BOM.
+
+The text of items 1 to 8 is unchanged. Task M2.3 (latent-lynx#38) implements the runtime BOM with this feature set.
 
 ## Context
 

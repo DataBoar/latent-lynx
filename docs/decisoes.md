@@ -1,0 +1,106 @@
+# Decisões técnicas do Latent Lynx
+
+Registro das decisões de arquitetura (ADR). **O texto de cada decisão fica no arquivo dela, em `docs/adr/`.** Este documento é o índice e o resumo, no formato do time: número, título, data, status, quem decidiu, contexto, decisão e consequências.
+
+Regras do registro (ADR-0002):
+- **Numeração:** `ADR-NNNN`, com quatro dígitos e uma série só (a do `docs/adr/`). Não há uma segunda série neste arquivo.
+- **Arquivo:** `docs/adr/ADR-NNNN-kebab-synopsis.md`, com o corpo em inglês a partir do ADR-0002. O 0000 e o 0001 ficam em português, como foram escritos, e não são reescritos.
+- **Status:** `Proposed` até o operador ratificar; depois `Accepted`, ou `Superseded by ADR-NNNN`. Uma decisão técnica do arquiteto entra como `Proposed`. Só uma resposta do operador a torna `Accepted`.
+- **Mudança:** uma decisão aceita não é reescrita. Ela ganha uma entrada datada no "Status history" ou uma emenda datada (como a do ADR-0003), ou é substituída por um ADR novo.
+- Um desenho que tome uma decisão nova registra o ADR no mesmo PR do desenho e atualiza esta tabela.
+
+## Índice
+
+| ADR | Título | Data | Status | Quem decidiu |
+|---|---|---|---|---|
+| [ADR-0000](adr/ADR-0000-genesis-and-repo-origin.md) | Gênese e origem do repositório | 2026-08-04 | Accepted | operador |
+| [ADR-0001](adr/ADR-0001-language-and-ml-stack.md) | Linguagem e stack de ML | 2026-08-04 | Accepted | operador |
+| [ADR-0002](adr/ADR-0002-umadr-canonical-reference-stub.md) | Referência canônica da UMADR | 2026-09-18 | Accepted | operador |
+| [ADR-0003](adr/ADR-0003-dual-cyclonedx-sbom-provenance.md) | Dois SBOMs CycloneDX e procedência do build, sem contêiner | 2026-10-02 | Accepted em 2026-12-07, com emenda | operador (P2; emenda pela P4) |
+| [ADR-0004](adr/ADR-0004-pending-acceptance-test-marker.md) | Teste de aceitação pendente em Rust: `should_panic` e `pendente` | 2026-12-07 | Proposed | arquiteto-senior; falta a ratificação do operador |
+| [ADR-0005](adr/ADR-0005-minimal-tag-release-pipeline.md) | Release mínimo disparado por tag | 2026-12-07 | Proposed | arquiteto-senior; falta a ratificação do operador |
+| [ADR-0006](adr/ADR-0006-published-binary-built-with-candle.md) | O binário publicado é compilado com `--features candle` | 2026-12-07 | Accepted | operador (P4) |
+| [ADR-0007](adr/ADR-0007-default-embedder-candle-explicit-mock.md) | O padrão da CLI é o `candle`; o `mock` só roda quando pedido | 2026-12-07 | Proposed | operador (item 1, P5); itens 2 a 5: arquiteto-senior, falta a ratificação |
+
+## Resumos
+
+### ADR-0000: Gênese e origem do repositório
+- **Data:** 2026-08-04 · **Status:** Accepted · **Quem decidiu:** operador (proposta do Gemini, verificação do Claude Code).
+- **Contexto:** o ecossistema precisa de busca semântica local para parar de exportar o repositório inteiro para LLMs externas. Pôr ML no Quirky Quati quebraria a separação de responsabilidades.
+- **Decisão:** criar o Latent Lynx como projeto separado: vetorização local, em Rust, air-gapped e sem LLM, que lê o `excerpt` do JSONL do Quati.
+- **Consequências:** repositório privado; o Quati continua imutável; a stack fica no ADR-0001.
+
+### ADR-0001: Linguagem e stack de ML
+- **Data:** 2026-08-04 · **Status:** Accepted · **Quem decidiu:** operador.
+- **Contexto:** air-gapped, sem Python, sem inchaço, binário auto-contido e distinto do ML do Data Boar.
+- **Decisão:** Rust; `candle` com `all-MiniLM-L6-v2` (384 dimensões), nunca `rust-bert`/`libtorch`; `sqlite-vec` pelo `rusqlite`, sem servidor; `serde_json` para o JSONL; pesos locais, sem download silencioso; o `candle` atrás de uma feature Cargo, com um `mock` determinístico no build padrão.
+- **Consequências:** binário auto-contido que não entra em pânico com JSONL malformado. O ADR-0006 restringe o `mock` a ferramenta de teste.
+
+### ADR-0002: Referência canônica da UMADR
+- **Data:** 2026-09-18 · **Status:** Accepted · **Quem decidiu:** operador.
+- **Contexto:** o repositório não apontava para a constituição UMADR do Data Boar.
+- **Decisão:** a regência é a dos ADRs canônicos do data-boar (0000, 0045, 0079, 0055, 0061 e a 0092 proposta, sobre agrupar PRs). Os ADRs novos usam quatro dígitos, corpo em inglês e o status `Proposed` até a ratificação. O 0000 e o 0001 não são reescritos.
+- **Consequências:** os agentes seguem os mesmos eixos de prioridade do projeto principal, e os links acompanham o repositório canônico.
+
+### ADR-0003: Dois SBOMs CycloneDX e procedência do build, sem contêiner
+- **Data:** 2026-10-02 · **Status:** Accepted em 2026-12-07 (resposta do operador à P2, tarefa M2.1, #36), com uma emenda da mesma data · **Quem decidiu:** operador.
+- **Contexto:** a issue #21 pede o par da casa: o inventário das dependências, o inventário do que é distribuído e a procedência ligada ao commit, à versão, ao target, ao toolchain e ao digest. A fase com Syft sobre imagem do data-boar não se aplica, porque aqui não há contêiner.
+- **Decisão:**
+  - `sbom/sbom-application.cdx.json`, pelo `cargo cyclonedx` sobre o `Cargo.lock`;
+  - `sbom/sbom-runtime.cdx.json`, do binário: nome, versão, target e features;
+  - JSON determinístico, sem timestamp nem serial aleatório;
+  - licenças copiadas, nunca inventadas;
+  - procedência local como evidência, com `signed_slsa: false`;
+  - atestado assinado só com o bundle;
+  - os scripts `generate-sbom`, `check-sbom` e `emit-provenance` vêm antes do CI;
+  - a tabela de estados de falha.
+- **Emenda de 2026-12-07 (P4):** o binário publicado é o compilado com `--features candle` (ADR-0006). Por isso, o SBOM de runtime registra o conjunto de features `candle`, e não o padrão. Os pesos continuam fora dos dois SBOMs. O build padrão não é distribuído e não tem SBOM de runtime. O texto dos itens 1 a 8 não mudou.
+- **Consequências:** o SBOM das dependências acompanha o `Cargo.lock`; o de runtime muda com a versão, o target ou as features; o atestado assinado só existe com o job OIDC do release (M2.4). As tarefas são M2.2 a M2.5 (#37 a #40).
+
+### ADR-0004: Teste de aceitação pendente em Rust
+- **Data:** 2026-12-07 · **Status:** Proposed · **Quem decidiu:** arquiteto-senior (tarefa F0.4, #48); falta a ratificação do operador.
+- **Contexto:** os testes de aceitação do QA entram antes da implementação, e o Rust não tem `xfail(strict=True)`. O `#[ignore]` não reprova quando o teste passa.
+- **Decisão:**
+  - `#[should_panic(expected = "PENDENTE[<ID>]")]` no teste;
+  - a parte "então", só com asserts, dentro de `pendente("<ID>", || …)` (`tests/comum/mod.rs`);
+  - a preparação fica fora;
+  - `pesos_ou_pendente` para os testes que precisam dos pesos;
+  - `#[ignore]` proibido nos testes de aceitação.
+- **Consequências:** uma marca esquecida, uma preparação que falha e um ID trocado reprovam a execução. A premissa foi testada com o rustc 1.100.1, em debug e em release, com e sem os pesos. A regra "só asserts dentro do `pendente`" depende da revisão. O código e as regras estão em `docs/arquitetura.md`.
+
+### ADR-0005: Release mínimo disparado por tag
+- **Data:** 2026-12-07 · **Status:** Proposed · **Quem decidiu:** arquiteto-senior (desenhos da M1.1 e da M1.2, PR #47; registrado na F0.4, #48); falta a ratificação do operador.
+- **Contexto:** a 0.1.0 precisa de um release que gere o binário a partir da tag, com checksums e Actions pinadas por SHA (R2, R4).
+- **Decisão:**
+  - o workflow publica a Release com o `gh`, sem sobrescrever (DM1.2-a);
+  - a lógica fica em `scripts/release/*.sh`, testados no `check-all` (DM1.2-b);
+  - o runner `ubuntu-24.04` e o Rust `1.100.1` ficam fixados (DM1.2-c);
+  - `vX.Y.Z-rc.N` é pré-versão de teste, nunca Latest (DM1.2-d);
+  - a seção do CHANGELOG fica `Unreleased` até o corte, e uma tag final sem data é recusada (DM1.1-a).
+- **Consequências:** o workflow só roda em tag; uma publicação parcial se recupera apagando a Release, e não a tag; o `ci.yml` continua no `stable` sem fixar; o binário não foi testado em glibc antiga.
+
+### ADR-0006: O binário publicado é compilado com `--features candle`
+- **Data:** 2026-12-07 · **Status:** Accepted · **Quem decidiu:** operador, na resposta à P4: "NADA de MOCK" (DM1.2-e).
+- **Contexto:** o ADR-0001 deixou o `mock` como padrão do build para o CI rodar sem os pesos. Antes da primeira Release, a P4 perguntou se o binário publicado seria só `mock`.
+- **Decisão:**
+  - toda Release publica o binário com `--features candle`;
+  - nenhum pacote leva os pesos;
+  - o `mock` é ferramenta de teste, não produto;
+  - o SBOM de runtime registra as features `candle` (emenda ao ADR-0003).
+- **P5 (respondida em 2026-12-07):** sim, o padrão do `--embedder` na CLI passa a ser `candle`, e o mock fica só para os testes (M1.4, #50; ADR-0007).
+- **Consequências:** a F0.3 (#46) é pré-requisito da M1.2. No CI, o `candle` só prova que compila, e a paridade com os pesos fica na aceitação e no gate local. O `candle` e o `tokenizers` entram no escopo de cadeia de suprimentos do ADR-0003.
+
+### ADR-0007: O padrão da CLI é o `candle`; o `mock` só roda quando pedido
+- **Data:** 2026-12-07 · **Status:** Proposed · **Quem decidiu:** o operador decidiu o item 1 (P5: "esse pode ser mock"). Os itens 2 a 5 são do arquiteto-senior, no desenho da M1.4 (#50), e falta a ratificação do operador.
+- **Contexto:** o `--embedder` tinha o padrão `mock`, então a CLI caía num embedder não semântico quando ninguém escolhia. O ADR-0006 deixou a P5 em aberto. Dois chamadores no keen-platypus dependem do comportamento: o `kp-lynx-query` passa `--embedder`, e o `kp-striker` só passa `--db`.
+- **Decisão:**
+  - o padrão é o `candle`, que falha fechado sem a feature ou sem `--model-dir` (DM1.4-a);
+  - a validação fica em `make_embedder`, com `lynx: fatal:` e exit 1, e as mensagens de hoje não mudam (DM1.4-b);
+  - `--embedder ""` deixa de ser `mock` (DM1.4-c);
+  - toda execução com o `mock` escreve uma linha `lynx: WARN embedder=mock …` no stderr (DM1.4-d);
+  - o `mock` continua compilado em todo build, mas só roda com `--embedder mock` (DM1.4-e).
+- **Consequências:**
+  - o build padrão só roda com `--embedder mock`, e os testes sem os pesos passam a flag explícita;
+  - um índice gravado com o `mock` é recusado com `stale_index:embedder_mismatch` numa consulta `candle`;
+  - o `kp-striker` deixa de indexar até o keen-platypus se adaptar;
+  - o braço `candle` dos testes só roda com `cargo test --features candle`.

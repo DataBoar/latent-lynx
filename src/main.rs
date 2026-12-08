@@ -20,6 +20,7 @@ pub const QUERY_KIND: &str = "lynx_query_hits";
 #[derive(Debug, Parser)]
 #[command(
     name = "latent-lynx",
+    version,
     about = "Local air-gapped embeddings from JSONL (excerpt + id/path) into sqlite-vec"
 )]
 struct Cli {
@@ -31,8 +32,8 @@ struct Cli {
     #[arg(short, long, default_value = "lynx.db")]
     db: PathBuf,
 
-    /// Embedder: `mock` (default, deterministic) or `candle` (requires `--features candle` + `--model-dir`).
-    #[arg(long, default_value = "mock")]
+    /// Embedder: `candle` (default; real MiniLM, needs a build with `--features candle` and `--model-dir`) or `mock` (test tool: deterministic, not semantic).
+    #[arg(long, default_value = "candle")]
     embedder: String,
 
     /// Local directory with MiniLM safetensors (air-gap; never downloaded at runtime).
@@ -291,5 +292,25 @@ mod query_output_tests {
         assert_eq!(hit["distance"], 0.25);
         assert_eq!(hit["score"], distance_to_score(0.25));
         assert_eq!(hit["locator"]["path"], "a.txt");
+    }
+}
+
+#[cfg(test)]
+mod cli_embedder_tests {
+    use super::Cli;
+    use clap::Parser;
+
+    #[test]
+    fn default_embedder_is_candle() {
+        // D1.4-1: dado Cli::try_parse_from(["latent-lynx"]), quando leio o campo, então embedder == "candle"
+        let cli = Cli::try_parse_from(["latent-lynx"]).expect("parse");
+        assert_eq!(cli.embedder, "candle");
+    }
+
+    #[test]
+    fn explicit_mock_embedder_is_accepted() {
+        // D1.4-2: dado Cli::try_parse_from(["latent-lynx", "--embedder", "mock"]), então embedder == "mock"
+        let cli = Cli::try_parse_from(["latent-lynx", "--embedder", "mock"]).expect("parse");
+        assert_eq!(cli.embedder, "mock");
     }
 }

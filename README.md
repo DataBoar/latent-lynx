@@ -30,16 +30,41 @@ Rust · [`candle`](https://github.com/huggingface/candle) (HF, puro-Rust) · `al
 ## Status
 **Retrieval local utilizável.** Não é brain. Não detecta PII. Consumidor conhecido: Keen Platypus Stage 5 (`kp-lynx-query`).
 
-JSONL agnóstico (`excerpt` + `id`/`path`) ou adapter Quati (`excerptStatus=EXCERPT_OK`) → `MockEmbedder` (default) ou `CandleEmbedder` (feature `candle`, safetensors locais, mean-pool + L2, 384-d) → `sqlite-vec`. Pesos: [`models/README.md`](models/README.md). Ver [`DOUTRINA.md`](DOUTRINA.md) + [`docs/adr/ADR-0001`](docs/adr/ADR-0001-language-and-ml-stack.md).
+JSONL agnóstico (`excerpt` + `id`/`path`) ou adapter Quati (`excerptStatus=EXCERPT_OK`) → `CandleEmbedder` (padrão; feature `candle` e `--model-dir`) ou `MockEmbedder` (só com `--embedder mock`, para testes) → `sqlite-vec`. Pesos: [`models/README.md`](models/README.md). Ver [`DOUTRINA.md`](DOUTRINA.md) + [`docs/adr/ADR-0001`](docs/adr/ADR-0001-language-and-ml-stack.md).
 
 **Não é:** não classifica PII (Boar); não é agente (Zero/Strix); não sobe vetor pra nuvem.
 
+## Escopo da v0.1
+
+embeda e recupera localmente, offline, com pesos pinados e verificados; retrieve-only (não gera texto, não é LLM, não é agente).
+
+### Ressalvas
+
+1. **Embedder padrão:** o binário publicado é compilado com `--features candle` e usa `CandleEmbedder` por padrão. O `MockEmbedder` (hash SHA-256 do texto em 384 floats, **não semântico**) só roda com `--embedder mock` explícito, para testes. Sem a feature `candle` ou sem `--model-dir`, a CLI falha fechado.
+
+2. **Pesos fora do git:** os arquivos `.safetensors` do MiniLM não entram no repositório (`.gitignore`). O operador os coloca no diretório apontado por `--model-dir`; o hash SHA-256 é conferido na carga (`models/README.md`).
+
+3. **Paridade com `sentence-transformers`:** medida em 1 canário (~1,3e-7 abs, cosseno ≥ 0,999). Não é suíte de qualidade de retrieval.
+
+4. **Benchmark de CPU:** *smoke* de 3 textos. Não é carga.
+
+### Binário da Release
+
+O binário da Release é compilado com `--features candle` e faz busca semântica real com `--model-dir <dir>`. Os pesos não vêm na Release nem são baixados: o operador os põe no diretório, e o hash é conferido ([`models/README.md`](models/README.md)).
+
+### Consumidor
+
+`kp-lynx-query` (Keen Platypus) consome o `--query`; a adaptação dele ao contrato `1.0.0` é do consumidor e não bloqueia esta versão.
+
 ```bash
 cargo test
-cargo run -- --input fixtures/sample.jsonl --db /tmp/lynx.db
-# pipe:  cat fixtures/sample.jsonl | cargo run -- --db /tmp/lynx.db
+cargo run --features candle -- --model-dir "$LYNX_MODEL_DIR" --input fixtures/sample.jsonl --db /tmp/lynx.db
+# pipe:  cat fixtures/sample.jsonl | cargo run --features candle -- --model-dir "$LYNX_MODEL_DIR" --db /tmp/lynx.db
 
-cargo run -- --db /tmp/lynx.db --query "hello lynx sample" --top-k 3
+cargo run --features candle -- --model-dir "$LYNX_MODEL_DIR" --db /tmp/lynx.db --query "hello lynx sample" --top-k 3
+
+# só teste, não semântico:
+cargo run -- --embedder mock --input fixtures/sample.jsonl --db /tmp/lynx.db
 ```
 
 ## Contrato `--query`
@@ -72,6 +97,9 @@ cargo run -- --db /tmp/lynx.db --query "hello lynx sample" --top-k 3
 | Arquivo `--db` não existe (diretório pai existe) | `--query` | vazio | `lynx: fatal: missing_index_manifest` — `open` cria o arquivo e a consulta recusa índice sem manifesto | 1 |
 | Diretório de `--db` não existe | `--query` ou index | vazio | `lynx: fatal: open db: …` | 1 |
 | Embedder ou hash de pesos diverge do manifesto | `--query` | vazio | `lynx: fatal: stale_index:embedder_mismatch:…` ou `stale_index:weights_sha256_mismatch:…` | 1 |
+| Build sem feature `candle`, `--embedder` ausente ou `candle` | index ou `--query` | vazio | `lynx: fatal: embedder=candle requires building with \`--features candle\` (see models/README.md)` | 1 |
+| Build com feature `candle`, `--embedder` ausente ou `candle`, sem `--model-dir` | index ou `--query` | vazio | `lynx: fatal: embedder=candle requires --model-dir (air-gap: no silent download)` | 1 |
+| `--embedder` vazio ou valor desconhecido | index ou `--query` | vazio | `lynx: fatal: unknown embedder '<valor>' (use mock|candle)` | 1 |
 | Record acima de `--max-record-bytes` (default 8 MiB) | index | vazio | `lynx: skip (record too large: N bytes > M)` por linha. Sem exit próprio: a linha é pulada | 2 se nenhuma linha foi aceita; 0 se outra linha gravou |
 | Nenhuma linha aceita (`excerpt` + `id`/`path`; Quati exige `EXCERPT_OK`) | index | vazio | `lynx: no accepted records …` | 2 |
 | Linhas aceitas, nenhuma gravada | index | vazio | `lynx: done accepted=N stored=0` | 3 |
@@ -99,6 +127,7 @@ Contrato de saída: **exit 0** = tudo verificado, sem falha · **exit 1** = acho
 ## Documentação
 
 - Onboarding guiado: [`docs/onboarding.md`](docs/onboarding.md) · [`docs/onboarding.pt_BR.md`](docs/onboarding.pt_BR.md)
+- Release CI: [`docs/ops/RELEASE.md`](docs/ops/RELEASE.md)
 
 ## Origem
 Ideia proposta pela **Gemini** (análise de export RAG do quati) → ground-truth verificado por **Claude Code** (campo `.jsonl` = `excerpt` confirmado no `inv.ps1`; `rust-bert`→`candle` corrigido) → decidido pelo **operador** (HITL). Padrão **A.I.I.D.C.O.B.P.P.**: cada modelo pega um detalhe distinto.
