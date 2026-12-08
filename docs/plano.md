@@ -49,6 +49,9 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 - **M1.2** Release CI mínimo: workflow na tag que gera o binário e os checksums, com Actions pinadas por SHA. *(R4, R5)*
 - **M1.3** *(depende de F0.2 e F0.3)* Conferir a versão no `Cargo.toml`/`Cargo.lock`, gate local verde (`scripts/check-all.sh` com `LYNX_MODEL_DIR`), tag `v0.1.0` assinada e GitHub Release (builder). *(R2, R3; depende de M1.1 e M1.2; depende de P1)*
 
+- **M1.4** Embedder padrão da CLI passa a ser `candle` (o `mock` fica só para testes, atrás de opção explícita), com mensagem clara quando faltar `--model-dir`. *(R3; depende de F0.3; depende de P5; pedida pelo arquiteto-senior no PR #47)*
+- M1.3 passa a depender também de M1.4.
+
 ### M2: SBOMs e procedência (issue #21)
 - **M2.1** Aceitar o ADR-0003 (decisão do usuário). *(depende de P2)*
 - **M2.2** Gerar o SBOM das dependências Cargo, determinístico. *(R6)*
@@ -113,4 +116,5 @@ Neste projeto, o "cliente" é o próprio operador (usuário).
 - **P3:** O formato do finding-set ainda muda? **Resposta:** o usuário não sabia; o PM conferiu em 2026-12-07: o KP#321 (finding-set unificado e export pro Lynx) está aberto, sem PR nem milestone, mas o registro `kp-finding.v1` já existe no main do KP (`schemas/kp-finding.v1.schema.json`), com planos ligados (`PLAN_SECURITY_AUDIT_SKILL_LYNX_INTEGRATION.md`, `PLAN_KP_SHARED_FINDINGS_SARIF_GRC.md`, `DECISION_52-lynx-retrieval-history.md`). *Revisados: M3.1 desenha o ingest sobre registros `kp-finding.v1` em JSONL (o schema por registro), sem esperar o finding-set unificado; M3.2 fica bloqueada só se o schema mudar.*
 
 ### Em aberto
+- **P5:** O embedder padrão da linha de comando deixa de ser `mock` na 0.1.0? **Suposição:** sim, pela resposta "NADA de MOCK" à P4: o padrão vira `candle` e o `mock` só por opção explícita. *Dependem: M1.4, M1.3, M1.1 (texto do README), R1.*
 - **P1:** O corte da 0.1.0 espera o `kp-lynx-query` estar no contrato 1.0.0? **Suposição:** não; a nota de lançamento registra isso como dependência do consumidor. *Dependem: M1.3, R3.*
