@@ -40,6 +40,11 @@ name = "quati_candle_e2e"
 path = "tests/quati_candle_e2e.rs"
 required-features = ["candle"]
 
+[[test]]
+name = "aceitacao_m5_1"
+path = "tests/aceitacao_m5_1.rs"
+required-features = ["candle"]
+
 [lints.clippy]
 # Issue #6: FFI sqlite-vec registration must keep explicit transmute types
 # (already annotated in src/store.rs). Deny so a silent untyped transmute

@@ -1,0 +1,1 @@
+- [Aceitação Rust com pesos](aceitacao_rust_pesos.md) — should_panic+pendente, required-features candle, ler o SQLite gravado, coleta tolerante, cache do sha
