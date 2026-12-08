@@ -29,10 +29,7 @@ if [ -e "$OUT_DIR" ]; then
     exit 1
 fi
 
-# Cria o diretório de saída
-mkdir -p "$OUT_DIR"
-
-# Extrai versão base da tag (valida antes de qualquer criação)
+# Valida a tag antes de criar qualquer coisa
 if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$ ]]; then
     echo "package: fatal: bad_tag_format" >&2
     exit 1
@@ -40,6 +37,9 @@ fi
 
 VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
 RC="${BASH_REMATCH[5]:-}"
+
+# Cria o diretório de saída só depois de validar a tag
+mkdir -p "$OUT_DIR"
 
 if [ -n "$RC" ]; then
     V="${VERSION}-rc.${RC}"

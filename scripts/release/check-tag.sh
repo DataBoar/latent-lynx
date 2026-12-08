@@ -47,14 +47,14 @@ if [ "$TAG_VERSION" != "$CARGO_VERSION" ]; then
     exit 1
 fi
 
-# D1.2-7: CHANGELOG tem seção para tag final (não rc)
+# D1.2-7: CHANGELOG tem seção datada para tag final (não rc): "## [X.Y.Z] - AAAA-MM-DD"
 if [ -z "$RC" ]; then
-    if ! grep -q "^## \[$TAG_VERSION\] - " "$CHANGELOG_PATH"; then
+    VER_RE="${TAG_VERSION//./\\.}"
+    if ! grep -Eq "^## \[$VER_RE\] - " "$CHANGELOG_PATH"; then
         echo "release: fatal: changelog_missing_section: $TAG_VERSION" >&2
         exit 1
     fi
-    # Verifica se não é "Unreleased"
-    if grep -q "^## \[$TAG_VERSION\] - Unreleased$" "$CHANGELOG_PATH" || grep -q "^## \[$TAG_VERSION\] - Unreleased[[:space:]]*$" "$CHANGELOG_PATH"; then
+    if ! grep -Eq "^## \[$VER_RE\] - [0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]*$" "$CHANGELOG_PATH"; then
         echo "release: fatal: changelog_undated: $TAG_VERSION" >&2
         exit 1
     fi

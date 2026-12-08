@@ -104,6 +104,20 @@ cat > "$TMP_CHANGELOG2" <<'EOF'
 EOF
 run_test_stderr "D1.2-7: changelog_undated" "changelog_undated" \
     "$CHECK_TAG" "v0.1.0" "0.1.0" "$TMP_CHANGELOG2"
+# Títulos sem data AAAA-MM-DD também são recusados (TBD, vazio, texto livre)
+for titulo in "TBD" "" "amanhã" "Unreleased (draft)"; do
+    TMP_CL=$(mktemp)
+    printf '# Changelog\n## [0.1.0] - %s\n### Added\n- foo\n' "$titulo" > "$TMP_CL"
+    run_test_stderr "D1.2-7: changelog_undated ('$titulo')" "changelog_undated" \
+        "$CHECK_TAG" "v0.1.0" "0.1.0" "$TMP_CL"
+    rm -f "$TMP_CL"
+done
+# O ponto da versão é literal: [0x1y0] não vale como 0.1.0
+TMP_CL=$(mktemp)
+printf '# Changelog\n## [0x1y0] - 2026-12-08\n### Added\n- foo\n' > "$TMP_CL"
+run_test_stderr "D1.2-7: versão com ponto literal" "changelog_missing_section" \
+    "$CHECK_TAG" "v0.1.0" "0.1.0" "$TMP_CL"
+rm -f "$TMP_CL"
 rm -f "$TMP_CHANGELOG" "$TMP_CHANGELOG2"
 
 # D1.2-8: notes.sh
@@ -168,13 +182,21 @@ TMP_OUT3=$(mktemp -d -p /tmp latent_lynx_test_XXXXXX)
 run_test "D1.2-10: package.sh falha se dir_saida já existe" \
     bash -c "! \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_OUT3\" 2>&1"
 
-# D1.2-10b: package.sh falha (exit != 0) quando um cp do pacote falha.
-# O binário aponta para um caminho que não existe; o diretório de saída ainda não existe
-# (contrato D1.2-10), então a falha vem do cp, não da checagem do diretório.
+# D1.2-10b: package.sh falha (exit != 0) quando um cp do pacote falha de verdade.
+# Um cp falso no PATH sai com 1; binário e diretório de saída são válidos, então só
+# o set -e do package.sh faz o script parar (tirar o -e deixa este teste vermelho).
 TMP_BASE4=$(mktemp -d)
-run_test "D1.2-10b: package.sh falha quando cp falha (binário ausente)" \
-    bash -c "! \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BASE4/nao-existe\" \"$TMP_BASE4/out\" 2>&1 && [ ! -f \"$TMP_BASE4/out/SHA256SUMS\" ]"
+mkdir "$TMP_BASE4/fakebin"
+printf '#!/bin/sh\nexit 1\n' > "$TMP_BASE4/fakebin/cp"
+chmod +x "$TMP_BASE4/fakebin/cp"
+run_test "D1.2-10b: package.sh falha quando cp falha" \
+    bash -c "! PATH=\"$TMP_BASE4/fakebin:\$PATH\" \"$PACKAGE\" v0.1.0-rc.1 x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_BASE4/out\" >/dev/null 2>&1 && [ ! -f \"$TMP_BASE4/out/SHA256SUMS\" ]"
 rm -rf "$TMP_BASE4"
+# D1.2-10c: tag inválida não deixa o diretório de saída criado
+TMP_BASE5=$(mktemp -d)
+run_test "D1.2-10c: tag inválida não cria o diretório de saída" \
+    bash -c "! \"$PACKAGE\" vBAD x86_64-unknown-linux-gnu \"$TMP_BIN\" \"$TMP_BASE5/out\" >/dev/null 2>&1 && [ ! -e \"$TMP_BASE5/out\" ]"
+rm -rf "$TMP_BASE5"
 
 rm -rf "$TMP_OUT_BASE" "$TMP_OUT2" "$TMP_OUT3" "$TMP_BIN"
 

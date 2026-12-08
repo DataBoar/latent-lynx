@@ -28,7 +28,7 @@ fi
 
 # Tag final: corpo da seção do CHANGELOG até o próximo "## ["
 # Usa awk para extrair a seção
-awk -v ver="$VERSION" '
+awk -v ver="${VERSION//./\\.}" '
     /^## \[/ {
         if (in_section) exit
         if ($0 ~ "^## \\[" ver "\\] - ") in_section = 1
@@ -38,7 +38,7 @@ awk -v ver="$VERSION" '
 ' "$CHANGELOG_PATH"
 
 # Se não encontrou a seção, exit 1
-if [ "${PIPESTATUS[0]}" -ne 0 ] || [ -z "$(awk -v ver="$VERSION" '/^## \[/ { if (in_section) exit; if ($0 ~ "^## \\[" ver "\\] - ") in_section = 1; next } in_section { print }' "$CHANGELOG_PATH")" ]; then
+if [ "${PIPESTATUS[0]}" -ne 0 ] || [ -z "$(awk -v ver="${VERSION//./\\.}" '/^## \[/ { if (in_section) exit; if ($0 ~ "^## \\[" ver "\\] - ") in_section = 1; next } in_section { print }' "$CHANGELOG_PATH")" ]; then
     exit 1
 fi
 
