@@ -21,6 +21,7 @@ Regras do registro (ADR-0002):
 | [ADR-0005](adr/ADR-0005-minimal-tag-release-pipeline.md) | Release mínimo disparado por tag | 2026-12-07 | Proposed | arquiteto-senior; falta a ratificação do operador |
 | [ADR-0006](adr/ADR-0006-published-binary-built-with-candle.md) | O binário publicado é compilado com `--features candle` | 2026-12-07 | Accepted | operador (P4) |
 | [ADR-0007](adr/ADR-0007-default-embedder-candle-explicit-mock.md) | O padrão da CLI é o `candle`; o `mock` só roda quando pedido | 2026-12-07 | Proposed | operador (item 1, P5); itens 2 a 5: arquiteto-senior, falta a ratificação |
+| [ADR-0008](adr/ADR-0008-model-registry-and-index-model-guard.md) | Registro fechado de modelos, id e hash do modelo no manifesto e nenhuma mistura de modelos no store | 2026-12-08 | Proposed | arquiteto-senior; falta a ratificação do operador |
 
 ## Resumos
 
@@ -104,3 +105,19 @@ Regras do registro (ADR-0002):
   - um índice gravado com o `mock` é recusado com `stale_index:embedder_mismatch` numa consulta `candle`;
   - o `kp-striker` deixa de indexar até o keen-platypus se adaptar;
   - o braço `candle` dos testes só roda com `cargo test --features candle`.
+
+### ADR-0008: Registro fechado de modelos, id e hash do modelo no manifesto e nenhuma mistura de modelos no store
+- **Data:** 2026-12-08 · **Status:** Proposed · **Quem decidiu:** arquiteto-senior, no desenho da M5.1 (#56); falta a ratificação do operador.
+- **Contexto:** o MiniLM-L6 é só inglês e não separa o relevante em pt-BR (#56). Os dois candidatos multilíngues de 384 dim carregam pelo mesmo caminho `BertModel` (testado em 2026-12-08). O pin de pesos era uma constante só, o `candle` gravava hash nulo no manifesto, e o modo index não lia o manifesto, então misturava vetores de modelos diferentes.
+- **Decisão:**
+  - registro fechado `KNOWN_MODELS`, com o bundle identificado pelo sha256 dos pesos e o tokenizer e o config conferidos contra a mesma linha; bundle desconhecido falha fechado (DM5.1-a);
+  - `embed_model` = id do registro e `embed_weights_sha256` = sha dos pesos, sem mudar o schema (DM5.1-b);
+  - a suíte de retrieval versionada é a régua de todo modelo novo, com a regra de escolha fixada antes da medição (DM5.1-c);
+  - a indexação recusa um DB de outro modelo, sem flag; a consulta mantém o `--allow-stale-index` explícito (DM5.1-d);
+  - o id do L6 continua `candle-minilm-l6-v2`, e o manifesto da v0.1.0 (hash nulo) é aceito e ganha o hash na próxima indexação (DM5.1-e);
+  - `embed` para documento e `embed_query` para consulta, com prefixos e truncamento por linha do registro (DM5.1-f).
+- **Consequências:**
+  - trocar de modelo exige um `--db` novo, e o `kp-lynx-query` precisa de tarefa no keen-platypus para passar `--model-dir`;
+  - um bundle do L6 com outro `tokenizer.json` ou `config.json` deixa de carregar;
+  - os bundles multilíngues têm ~460 MB e levam de 1,5 a 2 s para carregar por processo;
+  - modelo novo é mudança de código (linha no registro, fixture de paridade e números da suíte), nunca de configuração.

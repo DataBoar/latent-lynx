@@ -1,0 +1,5 @@
+# sha256 públicos dos tokenizers do registro de modelos (L6, L12, e5) em src/embed.rs; não são segredos.
+# Autorizado pelo operador em 2026-12-08 (via Owl), M5.1 #56.
+8b6e1bba715b221615a1abdfc68e9082f4e22c35:src/embed.rs:generic-api-key:34
+8b6e1bba715b221615a1abdfc68e9082f4e22c35:src/embed.rs:generic-api-key:45
+8b6e1bba715b221615a1abdfc68e9082f4e22c35:src/embed.rs:generic-api-key:56

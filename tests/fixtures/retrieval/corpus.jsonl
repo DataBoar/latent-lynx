@@ -1,0 +1,80 @@
+{"id": "r001", "excerpt": "O T14 roda Ubuntu 24.04 com kernel 6.8, btrfs com subvolumes @, @home, @var_log, @snapshots e swapfile em @swap."}
+{"id": "r002", "excerpt": "O L14 estava em RMA desde julho; o T14 assumiu como máquina principal de desenvolvimento com a mesma configuração de partições."}
+{"id": "r003", "excerpt": "Snapshots btrfs são feitos pelo snapper a cada hora e antes de cada atualização de pacote; retenção de 7 diários, 4 semanais, 3 mensais."}
+{"id": "r004", "excerpt": "O swapfile de 8 GiB fica em @swap com compressão zstd:1; o sistema nunca hiberna, só suspende para RAM."}
+{"id": "r005", "excerpt": "O disco NVMe de 1 TiB tem 620 GiB livres após podman images, caches do cargo e ~/.cache do browser; btrfs-unalloc-guard monitora espaço não alocado."}
+{"id": "r006", "excerpt": "A latitude 7430 roda Alpine Linux em container podman rootless para builds reproduzíveis; compartilha /src via bind mount."}
+{"id": "r007", "excerpt": "O pi3b serve como watchdog de rede: ping a cada 30 s para o gateway e reinicia a interface Wi-Fi se perder 3 seguidos."}
+{"id": "r008", "excerpt": "O alpine-emachines compila kernels customizados para o T14 com config minimalista; artefatos vão para o cache do cargo via NFS."}
+{"id": "r009", "excerpt": "O T14 tem duas partições EFI: uma ativa e uma reserva; o grub.cfg aponta para a ativa e o script de rollback troca a flag de boot."}
+{"id": "r010", "excerpt": "O podman no T14 roda em rootless com cgroup v2; limites de memória e CPU são definidos via systemd --user slices."}
+{"id": "r011", "excerpt": "O cache do cargo em ~/.cargo/registry ocupa 45 GiB; o script de limpeza remove crates não usados há 90 dias preservando o index."}
+{"id": "r012", "excerpt": "O /var/log é subvolume separado para que logs de journald e podman não encham a raiz; rotação semanal com compressão."}
+{"id": "r013", "excerpt": "O script btrfs-unalloc-guard alerta quando espaço não alocado cai abaixo de 50 GiB; já evitou duas vezes o ENOSPC no T14."}
+{"id": "r014", "excerpt": "O T14 usa systemd-homed para o usuário fabio; o home fica em @home com quota de 500 GiB e backup via borg para o NAS."}
+{"id": "r015", "excerpt": "O kernel 6.8 habilita btrfs zstd:1 por padrão; a compressão reduziu o uso de disco do @ em 38% comparado a lzo."}
+{"id": "r016", "excerpt": "O git no T14 usa commit.gpgsign=true com chave Ed25519 em YubiKey; o gpg-agent roda via systemd --user socket."}
+{"id": "r017", "excerpt": "O workflow de PR exige check-all.sh com saída 0 no SHA exato; falha de infra no runner reexecuta só o job uma vez."}
+{"id": "r018", "excerpt": "O padrão de branch é tarefa/<ID>-<slug>; o commit de teste vem antes do feat, e o revisor roda o commit test para ver falhar."}
+{"id": "r019", "excerpt": "O hook guard-tmp-worktree barra git worktree add; isolamento é feito por branch no clone canônico com git switch -c."}
+{"id": "r020", "excerpt": "O teto de duas tentativas vale para falha transitória; erro determinístico não se repete, corrige a causa ou para e avisa."}
+{"id": "r021", "excerpt": "O CI gasta minutos da org a cada reexecução; remendo frágil não vale, o conserto tem de ser estrutural no código."}
+{"id": "r022", "excerpt": "O PR não abre em draft; trabalho em andamento fica em commit local sem PR até check-all.sh inteiro passar."}
+{"id": "r023", "excerpt": "A fila temática vira uma PR épica; nunca instruir uma PR por issue individual do mesmo tema."}
+{"id": "r024", "excerpt": "O revisor publica a revisão no PR e devolve veredito, bloqueantes e sugestões com arquivo e linha."}
+{"id": "r025", "excerpt": "O merge usa gh pr merge --merge nunca squash; o squash apaga a ordem dos commits que mostra o TDD."}
+{"id": "r026", "excerpt": "O project-manager decide qual tarefa liberar; dev só começa com rótulo pronta-para-dev na issue."}
+{"id": "r027", "excerpt": "O desenho do arquiteto guia o TDD; se estiver errado ou incompleto, o dev para e avisa em vez de improvisar."}
+{"id": "r028", "excerpt": "O QA escreve testes de aceitação antes da implementação; o dev só tira a marca de pendente dos testes da tarefa."}
+{"id": "r029", "excerpt": "O contrato da API é documentado para o frontend-dev-senior igual ao desenho; área ux não mexe no backend."}
+{"id": "r030", "excerpt": "O lint-here roda antes de editar e antes de entregar; LINT_HERE_EXIT na descrição do PR prova ausência de falha nova."}
+{"id": "r031", "excerpt": "O CI roda scripts/check-all.sh completo antes de push; nunca reexecutar só o teste que caiu."}
+{"id": "r032", "excerpt": "O runner do GitHub Actions tem DNS instável; issue estrutural aberta para migração para runner self-hosted."}
+{"id": "r033", "excerpt": "A cota de Actions minutes da org foi 74,5% consumida por 4 PRs micro de um tema só em 8 dias."}
+{"id": "r034", "excerpt": "O build matrix do keen-platypus roda toolchains do zero a cada PR; custo fixo por PR, não por tamanho de diff."}
+{"id": "r035", "excerpt": "O script check-all.sh inclui cargo test, cargo clippy -D warnings, cargo fmt --check e testes com pesos."}
+{"id": "r036", "excerpt": "O modelo padrão do CI é o L6 via LYNX_MODEL_DIR; candidatos multilíngues entram via LYNX_RETRIEVAL_MODEL_DIRS."}
+{"id": "r037", "excerpt": "A licença do latent-lynx é BSD-3; o código é open-core, features comerciais entram em crate separado."}
+{"id": "r038", "excerpt": "O modelo all-MiniLM-L6-v2 é Apache-2.0; o paraphrase-multilingual-MiniLM-L12-v2 também Apache-2.0."}
+{"id": "r039", "excerpt": "O multilingual-e5-small é MIT; requer prefixos query: e passage: para consulta e documento respectivamente."}
+{"id": "r040", "excerpt": "O sha256 do model.safetensors identifica o bundle no registro; tokenizer.json e config.json são conferidos."}
+{"id": "r041", "excerpt": "Bundle desconhecido falha fechado com mensagem unknown model bundle e o sha256 dos pesos."}
+{"id": "r042", "excerpt": "O truncamento do L6 e L12 é 128 tokens; do e5 é 512 tokens com truncamento explícito no tokenizer."}
+{"id": "r043", "excerpt": "O index_manifest grava embed_model e embed_weights_sha256; schema version continua 1 sem mudança."}
+{"id": "r044", "excerpt": "Consulta com modelo diferente recusa stale_index:embedder_mismatch; hash diferente recusa weights_sha256_mismatch."}
+{"id": "r045", "excerpt": "Indexação em DB de outro modelo recusa index_model_mismatch:embedder sem flag para contornar."}
+{"id": "r046", "excerpt": "DB v0.1.0 com hash NULL e nome L6 abre e ganha o hash na próxima indexação com o mesmo modelo."}
+{"id": "r047", "excerpt": "O trait Embedder tem embed para documento e embed_query para consulta; prefixos entram por função pura prefixed."}
+{"id": "r048", "excerpt": "O run_query chama embed_query; run_index continua com embed; o MockEmbedder devolve o mesmo vetor nos dois."}
+{"id": "r049", "excerpt": "A suíte de retrieval usa corpus.jsonl, queries.jsonl e resultados.json versionados com sha256 dos arquivos."}
+{"id": "r050", "excerpt": "Métricas por fatia: recall@1, recall@5, mrr@10; executor indexa em DB temporário pela biblioteca."}
+{"id": "r051", "excerpt": "A regra de escolha exige +0,10 mrr@10 em pt-pt e en-pt, no máximo -0,05 em en-en e top 3 nas 4 queries issue-56."}
+{"id": "r052", "excerpt": "Entre elegíveis ganha maior média de mrr@10 em pt-pt e en-pt; empate ≤0,02 vai para L12 sem prefixos."}
+{"id": "r053", "excerpt": "O corpus tem 80 registros escritos para a suíte; 60 em pt-BR e 20 em inglês; temas do ecossistema do operador."}
+{"id": "r054", "excerpt": "Cada documento-alvo tem pelo menos dois vizinhos difíceis: mesmo tema, fato diferente, como nota vizinha do L6."}
+{"id": "r055", "excerpt": "As 4 consultas da issue entram com origem issue-56: 3 em en-pt e 1 em pt-pt, cada uma com alvo escrito para ela."}
+{"id": "r056", "excerpt": "Em pelo menos metade das consultas de cada fatia, nenhuma palavra de 5+ letras da consulta aparece no alvo."}
+{"id": "r057", "excerpt": "O corpus e as consultas congelam no primeiro commit da suíte; depois o PR não muda os dois arquivos."}
+{"id": "r058", "excerpt": "O canário de paridade usa cosseno ≥0,999 entre candle e sentence-transformers para cada modelo candidato."}
+{"id": "r059", "excerpt": "O registro KnownModel tem id, hf_repo, hf_revision, três sha256, max_tokens, query_prefix e passage_prefix."}
+{"id": "r060", "excerpt": "A carga do embedder em 5 passos: dir válido, arquivos existem, sha dos pesos no registro, sha tokenizer/config batem, carrega."}
+{"id": "r061", "excerpt": "The T14 runs Ubuntu 24.04 with kernel 6.8, btrfs with subvolumes @, @home, @var_log, @snapshots and swapfile in @swap."}
+{"id": "r062", "excerpt": "The L14 was in RMA since July; the T14 took over as main dev machine with the same partition layout."}
+{"id": "r063", "excerpt": "Btrfs snapshots are made by snapper hourly and before each package update; retention of 7 daily, 4 weekly, 3 monthly."}
+{"id": "r064", "excerpt": "The 8 GiB swapfile sits in @swap with zstd:1 compression; the system never hibernates, only suspends to RAM."}
+{"id": "r065", "excerpt": "The 1 TiB NVMe has 620 GiB free after podman images, cargo caches and browser ~/.cache; btrfs-unalloc-guard monitors unallocated space."}
+{"id": "r066", "excerpt": "The latitude 7430 runs Alpine Linux in rootless podman container for reproducible builds; shares /src via bind mount."}
+{"id": "r067", "excerpt": "The pi3b acts as network watchdog: ping every 30 s to gateway and restarts Wi-Fi interface if 3 consecutive lost."}
+{"id": "r068", "excerpt": "The alpine-emachines compiles custom kernels for T14 with minimal config; artifacts go to cargo cache via NFS."}
+{"id": "r069", "excerpt": "The T14 has two EFI partitions: one active and one reserve; grub.cfg points to active and rollback script swaps boot flag."}
+{"id": "r070", "excerpt": "Podman on T14 runs rootless with cgroup v2; memory and CPU limits set via systemd --user slices."}
+{"id": "r071", "excerpt": "The cargo cache in ~/.cargo/registry uses 45 GiB; cleanup script removes crates unused for 90 days preserving index."}
+{"id": "r072", "excerpt": "The /var/log is separate subvolume so journald and podman logs do not fill root; weekly rotation with compression."}
+{"id": "r073", "excerpt": "The btrfs-unalloc-guard script alerts when unallocated space drops below 50 GiB; already prevented ENOSPC twice on T14."}
+{"id": "r074", "excerpt": "The T14 uses systemd-homed for user fabio; home in @home with 500 GiB quota and borg backup to NAS."}
+{"id": "r075", "excerpt": "Kernel 6.8 enables btrfs zstd:1 by default; compression reduced @ disk usage by 38% compared to lzo."}
+{"id": "r076", "excerpt": "Git on T14 uses commit.gpgsign=true with Ed25519 key on YubiKey; gpg-agent runs via systemd --user socket."}
+{"id": "r077", "excerpt": "PR workflow requires check-all.sh exit 0 on exact SHA; infra failure on runner retries only the failed job once."}
+{"id": "r078", "excerpt": "Branch pattern is tarefa/<ID>-<slug>; test commit comes before feat, reviewer runs test commit to watch it fail."}
+{"id": "r079", "excerpt": "The guard-tmp-worktree hook blocks git worktree add; isolation uses branch in canonical clone with git switch -c."}
+{"id": "r080", "excerpt": "Two-attempt ceiling applies to transient failure; deterministic error does not repeat, fix cause or stop and report."}

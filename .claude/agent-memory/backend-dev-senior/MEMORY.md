@@ -1,0 +1,1 @@
+- [M5.1 paridade D5.1-5](project_m5_1_paridade.md) — passo 2 feito; pegadinhas do tokenizer na referência ST

@@ -1,18 +1,19 @@
 ---
 name: project-estado-lynx
-description: Estado do plano do latent-lynx: entregas M1 a M4, aprovado em 2026-12-07 e perguntas P1 a P3 em aberto
+description: Estado do latent-lynx: v0.1.0 publicada; M5.1 (#56) priorizada antes da M2, no PR épico #61, parada em B1–B4 e nas perguntas Pe/Pf
 metadata:
   type: project
 ---
-Plano criado em 2026-12-07 a partir das issues #20, #21, #25 e #26. Neste projeto, o "cliente" é o próprio operador (Fabio).
-- Entendimento (M1 versão 0.1.0, M2 SBOMs, M3 ingest e digest Tortoise, M4 avaliação do Squirrel) aprovado no chat em 2026-12-07.
-- Plano APROVADO pelo operador em 2026-12-07 (PDF `docs/visao-projeto-2026-12-07.pdf`). O operador mandou mesclar com `merge-green DataBoar/latent-lynx#<n>`.
-- `docs/operacao.md`: modo autônomo; o `main` exige PR e commit assinado (o PM assina com a chave SSH configurada no git).
-- Respondidas no chat em 2026-12-07: P2 (ADR-0003 aceito) e P4 ("NADA de MOCK": a Release é o binário candle real; o operador repudia mock de binário). Em aberto: P1 (suposição) e P3 resolvida pelo PM: M3 parte do schema kp-finding.v1 do KP.
-- Dev externo: opencode para tarefas `backend` desde a F0.3 (ordem do operador 2026-12-07); issues delas levam o rótulo dev-externo.
-- Tarefas publicadas em 2026-12-07: F0.1 #31, F0.2 #32, M1.1-M1.3 #33-#35, M2.1-M2.5 #36-#40, M3.1-M3.3 #41-#43, M4.1 #44, F0.3 #46, F0.4 #48, F0.5 #49, M1.4 #50 (padrão candle; P5 respondida: mock só nos testes). P4 (binário só mock?) aberta, levantada pelo arquiteto no PR #47. A F0.2 (OSV vermelho por avisos novos no Cargo.lock) bloqueia todo PR. Formulário r1 (P1-P4): docs/perguntas-cliente-r1-2026-12-07.pdf, entregue em 2026-12-07.
+Plano aprovado em 2026-12-07 (PDF `docs/visao-projeto-2026-12-07.pdf`); o "cliente" é o próprio operador (Fabio). Release v0.1.0 publicada em 2026-12-08.
 
-**Why:** o repositório não estava no fluxo do time. As issues antigas foram abertas por auditores.
-**How to apply:** na aprovação, publicar as tarefas (skill `publicar-tarefas`) ligando cada uma às issues existentes, sem duplicá-las.
+Estado em 2026-12-08 (fim da rodada 1, US$ 41,07):
+- Ordem do operador: M5.1 (#56, embedder multilíngue pt-BR) antes da M2 (#37–#40). PR épico único **#61** (branch `tarefa/M5.1-embedder-multilingue`), com a memória dentro (ex-PR #57 fechado).
+- PR #61: gate verde em fb8c466 (CHECK_ALL_EXIT=0, LINT_HERE_EXIT=0). Parecer cego de fb8c466 = corrigir: B1 `--query` usa `embed` (src/main.rs:145); B2 consultas "issue-56" não são as da #56; B3 corpus com dados do T14 e paráfrase não cumprida; B4 TDD fora de ordem sem seção de desvios. Parecer em `.claude/revisao-cega/pr61-fb8c4661.md`.
+- **Próximos passos:** (1) resposta do operador a Pe (suíte v2, recomendada, ou aceite da v1) e Pf (dados do T14); (2) correção B1/B4 pelo dev; (3) cyber-senior barrada pela trava config-de-agente por causa de `.claude/revisao-cega/pr58-79e16918.md` no épico: operador escolhe rodar o cano à mão, tirar o parecer do épico ou seguir sem cyber; (4) depois, revisor-cego no SHA novo e revisor-senior (confronto).
+- Respostas no chat (2026-12-08): Pa sim restringida pela Pc (só texto público ou sintético); paridade obrigatória (feita: cosseno 1,0 nos 3 modelos, sentence-transformers 6.3.0); `.gitleaksignore` com 3 sha256 de tokenizer autorizado; Pd opção 1 (padrão L6, README recomenda e5) — a rever com Pe.
+- Tarefas novas: [M1.5] #59 (sugestões do #58 + readme_scope frágil), [M5.2] #60 (q021; premissa afetada pela B2).
+- `merge-green --pm` recusa: operacao.md sem o modo, PR tocando `.claude/agent-memory/`, sem cyber. Quem mescla é o operador (`merge-green DataBoar/latent-lynx#<n>`).
+- Dev externo opencode (TUI no herdr, persona backend-dev-senior via shift+tab x5, /goal + Tab): Auto caiu em nemotron-3-ultra; quebrou regras (/tmp, caminhos /home fixos, asserções, README) — brief com regras duras e conferência por script obrigatórias; conferir o TEXTO dos fixtures, não só contagens.
+- `main` protegido exige PR: o PM commita plano/memória no branch épico (commit-tree quando o clone está em uso).
 
-O clone costuma estar sujo, com alterações do operador: commitar no `main` pelo índice temporário (`commit-tree`), sem trocar de branch.
+**Why:** retomar a rodada sem reler o histórico. **How to apply:** ler isto, o PR #61 e a #56 antes de despachar.

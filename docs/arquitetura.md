@@ -30,8 +30,8 @@ A Release publica só o binário compilado com `--features candle`, que faz busc
 | `src/main.rs` | CLI (`clap`): argumentos, escolha do modo, stdout, stderr e código de saída do processo | todos os módulos da biblioteca |
 | `src/input.rs` | ler o JSONL linha a linha com limite de tamanho por registro (`MAX_RECORD_BYTES`, CWE-400), aceitar ou pular cada linha; constante `EMBEDDING_DIM` | `quati` |
 | `src/quati.rs` | adaptador das linhas do Quirky Quati (`excerptStatus == EXCERPT_OK`) | `input` (tipos `AcceptedRecord`, `LineOutcome`) |
-| `src/embed.rs` | trait `Embedder`, `MockEmbedder` determinístico e o MiniLM pelo `candle` (atrás da feature) | `input::EMBEDDING_DIM` |
-| `src/store.rs` | SQLite + `sqlite-vec`: esquema, migração, `upsert`, manifesto do índice, recusa de índice desatualizado, KNN | `input::EMBEDDING_DIM` |
+| `src/embed.rs` | trait `Embedder` (`embed` para documento, `embed_query` para consulta), `MockEmbedder` determinístico, o registro fechado de modelos (`KNOWN_MODELS`, ADR-0008) e a carga pelo `candle` (atrás da feature) | `input::EMBEDDING_DIM` |
+| `src/store.rs` | SQLite + `sqlite-vec`: esquema, migração, `upsert`, manifesto do índice, recusa de índice desatualizado na consulta e de outro modelo na indexação (ADR-0008), KNN | `input::EMBEDDING_DIM` |
 | `src/lib.rs` | só expõe os módulos para os testes de integração | |
 
 Regras:

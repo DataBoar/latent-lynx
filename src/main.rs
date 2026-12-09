@@ -166,6 +166,10 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
     eprintln!("lynx: embedder={} db={}", embedder.name(), cli.db.display());
 
     let conn = store::open(&cli.db)?;
+
+    // Guard: check if index can be written to (before first upsert)
+    store::check_index_writable(&conn, embedder.name(), embedder.weights_sha256())?;
+
     let mut session = IndexSession {
         fingerprint_lines: Vec::new(),
     };

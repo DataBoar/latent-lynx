@@ -277,6 +277,63 @@ pub fn check_index_fresh(
     }
 }
 
+/// Check if index can be written to (guard against model mismatch).
+/// Called in `run_index` BEFORE the first upsert.
+/// Returns Ok(()) if the index can be written to, Err with specific message otherwise.
+pub fn check_index_writable(
+    conn: &Connection,
+    embed_model: &str,
+    embed_weights_sha256: Option<&str>,
+) -> Result<(), String> {
+    // Try to load the manifest
+    let manifest = match load_manifest(conn) {
+        Ok(m) => m,
+        Err(_) => {
+            // No manifest: check if there are any documents
+            let count: i64 = conn
+                .query_row("SELECT COUNT(*) FROM documents", [], |r| r.get(0))
+                .map_err(|e| format!("count documents: {e}"))?;
+            if count == 0 {
+                // No manifest, no documents -> Ok (fresh DB)
+                return Ok(());
+            } else {
+                // No manifest but has documents -> Err
+                return Err(format!(
+                    "index_model_unknown: db has {} vectors and no index manifest (use a new --db)",
+                    count
+                ));
+            }
+        }
+    };
+
+    // Case: different embed_model
+    if manifest.embed_model != embed_model {
+        return Err(format!(
+            "index_model_mismatch:embedder: index={} run={} (use a new --db to change model)",
+            manifest.embed_model, embed_model
+        ));
+    }
+
+    // Case: same embed_model, check hash
+    match manifest.embed_weights_sha256.as_deref() {
+        Some(stored_hash) => {
+            if embed_weights_sha256 != Some(stored_hash) {
+                return Err(format!(
+                    "index_model_mismatch:weights_sha256: index={} run={} (use a new --db to change model)",
+                    stored_hash,
+                    embed_weights_sha256.unwrap_or("(none)")
+                ));
+            }
+            // Same model, same hash -> Ok
+            Ok(())
+        }
+        None => {
+            // Hash is NULL in manifest (v0.1.0 compat) -> Ok
+            Ok(())
+        }
+    }
+}
+
 /// Replace the singleton index manifest after a successful index run.
 pub fn write_manifest(
     conn: &Connection,
