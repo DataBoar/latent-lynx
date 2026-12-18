@@ -3,3 +3,4 @@
 - [PR único](feedback_epic_pr.md) — UM PR aberto, vários commits por assunto; nunca PR por issue ou milestone
 - [Rumo à Release](feedback_rumo_release.md) — objetivo único v0.1.0, código antes de papel, relato em 3 linhas
 - [Revisão em três rodadas](feedback_revisao_tres_rodadas.md) — consenso = corrigir, prova por mutação, loop do opencode, CHANGELOG datado
+- [Prompt audit 18/dez](project_prompt_audit.md) — projectAgents 51415da sem push; 3 conflitos sem decisão
