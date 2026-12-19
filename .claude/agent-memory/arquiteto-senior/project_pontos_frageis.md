@@ -14,3 +14,6 @@ metadata:
   **Why:** o operador quer que o produto entregue faça de verdade o que promete, e não um esqueleto de teste.
   **How to apply:** em artefato publicado, nunca suponha o caminho do `mock`; na dúvida, suponha o caminho real e pergunte.
 - `ci.yml`/`osv-scanner.yml` rodam em push no `main` sem `paths-ignore` de docs (gasto de cota).
+- M2.2 (PR #63, 2026-12-19): premissa de ferramenta lida só do fonte deixou passar um defeito. A normalização "troca `file://<dir>` por `file://.`" dependia do nome da pasta do clone (o `PackageId` da raiz é `#<versão>` ou `#<nome>@<versão>`), e o teste D2.2-4 usava duas pastas com a mesma forma de nome. O revisor-cego achou; virou emenda datada no ADR-0009, já aceito.
+  **Why:** ADR aceito não se reescreve, e cada emenda pesa para o operador; testar a premissa antes de gravar sai mais barato.
+  **How to apply:** premissa de ferramenta se executa antes de gravar (o D2.2-1 do dev é a reconfirmação, não o primeiro teste). Teste de "independe do lugar" varia o nome da pasta, inclusive um igual ao do pacote, e um symlink.
