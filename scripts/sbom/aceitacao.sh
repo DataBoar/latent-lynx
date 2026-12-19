@@ -3,12 +3,19 @@
 # M2.3: A2.3-1 a A2.3-4).
 # Rodada à mão contra o SHA do PR do dev, fora do check-all (docs/desenho/M2.2.md
 # e M2.3.md).
-# Exit 0 se todos os casos passam, 1 se algum falha. Pré-condição ausente é falha.
+# Uso: scripts/sbom/aceitacao.sh [M2.2|M2.3]   (sem argumento, roda os dois)
+# Exit 0 se todos os casos rodados passam, 1 se algum falha. Pré-condição ausente é falha.
 # Requer: cargo-cyclonedx 0.5.10, jq, python3 com jsonschema e referencing, git.
 # Antes: cargo fetch --locked (o gerador roda offline).
 # O A2.3-3 compila o binário candle de release (minutos na primeira vez).
 
 set -uo pipefail
+
+ALVO="${1:-todos}"
+case "$ALVO" in
+    M2.2 | M2.3 | todos) ;;
+    *) echo "uso: $0 [M2.2|M2.3]" >&2; exit 2 ;;
+esac
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || exit 1
@@ -17,6 +24,12 @@ SCHEMAS="$ROOT/scripts/sbom/schema"
 APP=sbom-application.cdx.json
 RUNTIME=sbom-runtime.cdx.json
 TARGET=x86_64-unknown-linux-gnu
+
+# O versionado é lido do HEAD; o gerador lê o disco. Com a árvore suja, as duas
+# coisas podem ser de versões diferentes: o aviso diz isso.
+echo "aceitacao sbom: SHA $(git rev-parse HEAD 2>/dev/null || echo 'desconhecido')"
+SUJOS="$(git status --porcelain 2>/dev/null | wc -l)"
+[ "$SUJOS" -eq 0 ] || echo "aviso: árvore suja ($SUJOS caminho(s) fora do commit); o gerador lê o disco, o versionado lê o HEAD"
 
 TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
@@ -36,9 +49,9 @@ run_case() {
     fi
 }
 
-# versionado <nome>: copia para $TMP o arquivo sbom/<nome> como está no git.
+# versionado <nome>: copia para $TMP o arquivo sbom/<nome> como está no HEAD.
 versionado() {
-    git show ":sbom/$1" >"$TMP/versionado-$1" 2>/dev/null ||
+    git show "HEAD:sbom/$1" >"$TMP/versionado-$1" 2>/dev/null ||
         erro "sbom/$1 não está versionado"
 }
 
@@ -63,7 +76,7 @@ schema_valido() {
 8bae002c25e723db7ee1f26afde680ae1a2b1a8f6b4b4b0fd65dc3becb090aae  jsf-0.82.schema.json
 EOF
     ) || { erro "schemas 1.5 ausentes ou diferentes dos da tag 1.5 em scripts/sbom/schema/"; return 1; }
-    python3 -I - "$SCHEMAS" "$1" <<'EOF'
+    python3 -E -P - "$SCHEMAS" "$1" <<'EOF'
 import copy, json, pathlib, sys
 from jsonschema import Draft7Validator
 from referencing import Registry, Resource
@@ -109,11 +122,14 @@ a2_2_3() {
 
 a2_2_4() {
     versionado "$APP" || return 1
-    python3 -I - "$TMP/versionado-$APP" "$ROOT" <<'EOF'
+    local v
+    v="$(versao)" && [ -n "$v" ] || { erro "sem a versão do Cargo.toml"; return 1; }
+    python3 -E -P - "$TMP/versionado-$APP" "$ROOT" "$v" <<'EOF'
 import json, sys, urllib.parse
 
 doc = json.load(open(sys.argv[1]))
 raiz = sys.argv[2]
+versao = sys.argv[3]
 falhas = []
 
 def textos(x):
@@ -141,6 +157,10 @@ if "timestamp" in doc.get("metadata", {}):
 comp = doc.get("metadata", {}).get("component", {})
 if comp.get("name") != "latent-lynx":
     falhas.append("metadata.component não é o latent-lynx")
+# Contrato (M2.2, normalização passo 1): sem caminho e sem depender do nome da pasta.
+esperado = f"path+file://.#latent-lynx@{versao}"
+if comp.get("bom-ref") != esperado:
+    falhas.append(f"bom-ref da raiz é {comp.get('bom-ref')!r}, esperado {esperado!r}")
 lics = comp.get("licenses", [])
 if not lics:
     falhas.append("o latent-lynx está sem licença")
@@ -169,7 +189,7 @@ a2_2_5() {
     printf '#!/bin/sh\necho "cargo-cyclonedx 0.5.9"\n' >"$TMP/cyclonedx-velho"
     chmod +x "$TMP/cyclonedx-velho"
     recusa "$TMP/nao-existe" "generate-sbom: fatal: cargo_cyclonedx_missing" &&
-        grep -qF "0.5.10" "$TMP/stderr" &&
+        { grep -qF "0.5.10" "$TMP/stderr" || erro "o stderr do gerador não cita 0.5.10"; } &&
         recusa "$TMP/cyclonedx-velho" \
             "generate-sbom: fatal: cargo_cyclonedx_version: esperado 0.5.10, encontrado 0.5.9"
 }
@@ -206,19 +226,27 @@ a2_3_2() {
 
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 
+# digest_do <cdx do modo de release>: o SHA-256 gravado em metadata.component.hashes.
+digest_do() {
+    jq -r '.metadata.component.hashes | if length == 1 and .[0].alg == "SHA-256"
+        then .[0].content else "" end' "$1"
+}
+
 a2_3_3() {
     [ -f "$GEN" ] || { erro "scripts/generate-sbom.sh não existe"; return 1; }
     versionado "$RUNTIME" || return 1
-    local v bin digest pacote
+    local v bin digest pacote adulterado
     cargo build --release --locked --features candle --target "$TARGET" --quiet ||
         { erro "o build candle de release falhou"; return 1; }
-    bin="${CARGO_TARGET_DIR:-$ROOT/target}/$TARGET/release/latent-lynx"
+    # O caminho sai do cargo (target_directory), que respeita CARGO_TARGET_DIR e o
+    # build.target-dir do config.toml; não se deduz.
+    bin="$(cargo metadata --no-deps --offline --format-version 1 | jq -r .target_directory)/$TARGET/release/latent-lynx"
+    [ -f "$bin" ] || { erro "o binário de release não está em $bin"; return 1; }
     bash "$GEN" --release-binary "$bin" --output "$TMP/release.cdx.json" >"$TMP/stdout" ||
         { erro "o modo de release falhou"; return 1; }
     [ ! -s "$TMP/stdout" ] || { erro "o stdout do gerador não está vazio"; return 1; }
     schema_valido "$TMP/release.cdx.json" || return 1
-    digest="$(jq -r '.metadata.component.hashes | if length == 1 and .[0].alg == "SHA-256"
-        then .[0].content else "" end' "$TMP/release.cdx.json")"
+    digest="$(digest_do "$TMP/release.cdx.json")"
     [ "$digest" = "$(sha "$bin")" ] ||
         { erro "digest do SBOM '$digest' difere do binário $(sha "$bin")"; return 1; }
     jq -S --indent 2 'del(.metadata.component.hashes)' "$TMP/release.cdx.json" >"$TMP/sem-hash.json"
@@ -228,12 +256,22 @@ a2_3_3() {
     scripts/release/package.sh "v$v" "$TARGET" "$bin" "$TMP/dist" ||
         { erro "package.sh falhou"; return 1; }
     pacote="latent-lynx-$v-$TARGET"
-    tar -xzf "$TMP/dist/$pacote.tar.gz" -C "$TMP/dist" || return 1
+    tar -xzf "$TMP/dist/$pacote.tar.gz" -C "$TMP/dist" ||
+        { erro "não extraiu $pacote.tar.gz"; return 1; }
     [ "$(sha "$TMP/dist/$pacote/latent-lynx")" = "$digest" ] ||
         { erro "o binário do pacote tem outro SHA-256"; return 1; }
 
-    cp "$bin" "$TMP/adulterado" && printf 'x' >>"$TMP/adulterado" || return 1
-    [ "$(sha "$TMP/adulterado")" != "$digest" ] || erro "binário adulterado confere com o SBOM"
+    # Binário adulterado: o modo de release roda sobre a cópia (outro --output), e o
+    # SBOM tem de gravar o SHA-256 da cópia, diferente do digest do original.
+    adulterado="$TMP/adulterado"
+    cp "$bin" "$adulterado" ||
+        { erro "não copiou o binário para o caso adulterado"; return 1; }
+    printf 'x' >>"$adulterado" || { erro "não adulterou a cópia"; return 1; }
+    bash "$GEN" --release-binary "$adulterado" --output "$TMP/adulterado.cdx.json" >"$TMP/stdout" ||
+        { erro "o modo de release falhou sobre o binário adulterado"; return 1; }
+    [ "$(digest_do "$TMP/adulterado.cdx.json")" = "$(sha "$adulterado")" ] ||
+        { erro "o SBOM do binário adulterado não grava o SHA-256 da cópia"; return 1; }
+    [ "$(sha "$adulterado")" != "$digest" ] || erro "binário adulterado confere com o SBOM"
 }
 
 # Mecânico: as partes exigidas estão lá, e toda linha que fala em atestado é uma
@@ -250,15 +288,19 @@ a2_3_4() {
     fi
 }
 
-run_case A2.2-1 a2_2_1
-run_case A2.2-2 a2_2_2
-run_case A2.2-3 a2_2_3
-run_case A2.2-4 a2_2_4
-run_case A2.2-5 a2_2_5
-run_case A2.3-1 a2_3_1
-run_case A2.3-2 a2_3_2
-run_case A2.3-3 a2_3_3
-run_case A2.3-4 a2_3_4
+if [ "$ALVO" != M2.3 ]; then
+    run_case A2.2-1 a2_2_1
+    run_case A2.2-2 a2_2_2
+    run_case A2.2-3 a2_2_3
+    run_case A2.2-4 a2_2_4
+    run_case A2.2-5 a2_2_5
+fi
+if [ "$ALVO" != M2.2 ]; then
+    run_case A2.3-1 a2_3_1
+    run_case A2.3-2 a2_3_2
+    run_case A2.3-3 a2_3_3
+    run_case A2.3-4 a2_3_4
+fi
 
-echo "aceitacao sbom: $PASS passaram, $FAIL falharam"
+echo "aceitacao sbom ($ALVO): $PASS passaram, $FAIL falharam"
 [ "$FAIL" -eq 0 ]
