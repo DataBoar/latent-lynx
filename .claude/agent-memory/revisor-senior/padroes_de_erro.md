@@ -19,5 +19,9 @@ metadata:
 
 **Fechamento de issue:** `Closes` de tarefa cuja aceitação do QA não existe no PR (M1.1 sem `aceitacao_m1_1.rs`; M1.2 sem o `verify-release.sh`). Confira o evento `testes-prontos` na issue.
 
+**Determinismo por troca de prefixo:** trocar `file://<dir>` por `file://.` não basta, porque o `PackageId` do cargo só leva o nome quando a pasta tem outro nome (`#0.1.0` contra `#nome@0.1.0`). Teste a fixture numa pasta com o nome do pacote e noutra com nome diferente (PR #63, SBOM).
+
+**Atomicidade sem teste:** o "falha em qualquer passo deixa o arquivo anterior" costuma ter testes só para falhas que acontecem antes de qualquer escrita. Peça uma ferramenta falsa que falha depois de escrever.
+
 **Why:** levantados no PR #54 (2026-12-08), com risco alto na esteira de publicação.
 **How to apply:** em todo PR que mexa em `scripts/release/`, `release.yml` ou em mais de uma tarefa num PR só.
