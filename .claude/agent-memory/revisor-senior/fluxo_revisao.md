@@ -11,7 +11,7 @@ metadata:
 
 **Cyber-senior:** o comentário é por SHA. Confira se ele é do head antes de tratar a segurança como coberta. No PR #54, só havia um `inconclusivo` de um SHA antigo.
 
-**Review `PENDING` da cyber trava o `gh pr review`** (PR #63): a triagem deixa os achados inline num review não submetido da conta compartilhada, e o GitHub recusa outro. Não mexa nele: publique como `gh pr comment` com o `**Veredito:**` e avise o PM.
+**Review `PENDING` da cyber trava o `gh pr review`** (PR #63): a triagem deixa os achados inline num review não submetido da conta compartilhada, e o GitHub recusa outro. Não mexa nele: publique como `gh pr comment` com o `**Veredito:**` e avise o PM. A trava do merge só lê `reviews`: o comentário não libera o merge, e o veredito tem de ser republicado como review depois que a `PENDING` sair.
 
 **ADR já `Accepted` no PR:** a correção entra como emenda datada (`decisoes.md`, "Mudança"), não como reescrita.
 

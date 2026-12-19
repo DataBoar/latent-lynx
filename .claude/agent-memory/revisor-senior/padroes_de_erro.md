@@ -19,7 +19,7 @@ metadata:
 
 **Fechamento de issue:** `Closes` de tarefa cuja aceitação do QA não existe no PR (M1.1 sem `aceitacao_m1_1.rs`; M1.2 sem o `verify-release.sh`). Confira o evento `testes-prontos` na issue.
 
-**Determinismo por troca de prefixo:** trocar `file://<dir>` por `file://.` não basta, porque o `PackageId` do cargo só leva o nome quando a pasta tem outro nome (`#0.1.0` contra `#nome@0.1.0`). Teste a fixture numa pasta com o nome do pacote e noutra com nome diferente (PR #63, SBOM).
+**Determinismo por troca de prefixo:** trocar `file://<dir>` por `file://.` não basta, porque o `PackageId` do cargo só leva o nome quando a pasta tem outro nome (`#0.1.0` contra `#nome@0.1.0`). Teste a fixture numa pasta com o nome do pacote e noutra com nome diferente (PR #63, SBOM). O `PackageId` é percent-encoded (`%20`) e o `workspace_root` não: guarda de "sobrou o caminho" que compara o texto cru não vê o codificado.
 
 **Atomicidade sem teste:** o "falha em qualquer passo deixa o arquivo anterior" costuma ter testes só para falhas que acontecem antes de qualquer escrita. Peça uma ferramenta falsa que falha depois de escrever.
 
