@@ -24,7 +24,9 @@ trap 'rm -f "$REPO_ROOT/sbom-premise-probe.json"' EXIT
 # arquivo não aparecer. $1: out-dir; $2: argumentos extras (ex.: --manifest-path).
 gen_ok() {
     local outdir="$1" extra="${2:-}"
-    "$SBOM_GEN" --out-dir "$outdir" $extra >/dev/null 2>&1 || return 1
+    local -a ex
+    read -r -a ex <<<"$extra"
+    "$SBOM_GEN" --out-dir "$outdir" "${ex[@]}" >/dev/null 2>&1 || return 1
     [ -f "$outdir/sbom-application.cdx.json" ] || return 1
 }
 
@@ -427,13 +429,15 @@ fixture_copy() {
 # $3: nome base do arquivo de saída; $4: flags extras ("" ou --all-features ...).
 tool_run() {
     local manifest="$1" workdir="$2" outname="$3" extra="$4"
+    local -a ex
+    read -r -a ex <<<"$extra"
     (
         cd "$workdir" || exit 1
         SOURCE_DATE_EPOCH=0 CARGO_NET_OFFLINE=true \
             cargo-cyclonedx cyclonedx \
             --manifest-path "$manifest" \
             --format json --spec-version 1.5 \
-            $extra \
+            "${ex[@]}" \
             --override-filename "$outname" -q
     )
 }
