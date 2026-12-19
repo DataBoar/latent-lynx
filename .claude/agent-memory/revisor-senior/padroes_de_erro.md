@@ -17,6 +17,8 @@ metadata:
 
 **Aceitação sem pendente (sem vermelho):** a força do assert é a única prova. Procure `assert_ne!(code, Some(0))` onde o README dá exit exato, stdout vazio não conferido e a forma documentada trocada pela do teste (README indexa com `--input`, o teste usa stdin; PR #58). Cruze a tabela de cobertura do PR com as flags que cada teste realmente omite.
 
+**Aceitação em script de várias tarefas** (`scripts/<área>/aceitacao.sh`): com PRs de dev separados, o exit agregado reprova a primeira tarefa por construção; peça seleção por tarefa. E confira se a aceitação pega o bloqueante do desenho que acabou de ser corrigido (PR #65: o `bom-ref` dependente do nome da pasta, B1 do #63, passava porque os clones têm o nome do pacote).
+
 **Fechamento de issue:** `Closes` de tarefa cuja aceitação do QA não existe no PR (M1.1 sem `aceitacao_m1_1.rs`; M1.2 sem o `verify-release.sh`). Confira o evento `testes-prontos` na issue.
 
 **Why:** levantados no PR #54 (2026-12-08), com risco alto na esteira de publicação.

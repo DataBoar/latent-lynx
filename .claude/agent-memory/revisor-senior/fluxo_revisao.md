@@ -9,7 +9,7 @@ metadata:
 
 **O revisor-cego não lê os pareceres anteriores**, nem os dele, então o "Em aberto" dele cobre só o SHA atual. Cabe ao senior ler os `pr<n>-<sha8>.md` anteriores no próprio PR (`git show <sha>:.claude/revisao-cega/...`) e reconferir no head as sugestões que continuam abertas.
 
-**Cyber-senior:** o comentário é por SHA. Confira se ele é do head antes de tratar a segurança como coberta. No PR #54, só havia um `inconclusivo` de um SHA antigo.
+**Cyber-senior:** o comentário é por SHA. Confira se ele é do head antes de tratar a segurança como coberta. No PR #54, só havia um `inconclusivo` de um SHA antigo. Um `nao-rodou` (`clone-com-trabalho`, `config-de-agente`) no head também é falta de cobertura: escreva-a no "Fora deste PR" para o PM.
 
 **Why:** a lista completa de "Em aberto" é por onde o PM decide antes do merge.
 **How to apply:** em toda primeira revisão de PR com pareceres cegos de SHAs anteriores.
