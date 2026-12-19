@@ -1,6 +1,6 @@
 # ADR-0010 — Runtime SBOM: executable identity, committed without digest, release copy with digest
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date (UTC):** 2026-12-18
 - **Authors:** arquiteto-senior (agent)
 - **Deciders:** awaits the operator's ratification
@@ -8,6 +8,7 @@
 ## Status history
 
 - **2026-12-18:** Proposed in the M2.3 design (`docs/desenho/M2.3.md`, latent-lynx#38).
+- **2026-12-18:** Accepted by the operator.
 
 ## Context
 

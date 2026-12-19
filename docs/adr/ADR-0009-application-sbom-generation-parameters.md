@@ -1,6 +1,6 @@
 # ADR-0009 — Application SBOM: pinned generator, full lockfile scope, and normalization
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date (UTC):** 2026-12-18
 - **Authors:** arquiteto-senior (agent)
 - **Deciders:** awaits the operator's ratification
@@ -8,6 +8,7 @@
 ## Status history
 
 - **2026-12-18:** Proposed in the M2.2 design (`docs/desenho/M2.2.md`, latent-lynx#37).
+- **2026-12-18:** Accepted by the operator.
 
 ## Context
 
