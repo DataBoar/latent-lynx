@@ -22,6 +22,7 @@ Regras do registro (ADR-0002):
 | [ADR-0006](adr/ADR-0006-published-binary-built-with-candle.md) | O binário publicado é compilado com `--features candle` | 2026-12-07 | Accepted | operador (P4) |
 | [ADR-0007](adr/ADR-0007-default-embedder-candle-explicit-mock.md) | O padrão da CLI é o `candle`; o `mock` só roda quando pedido | 2026-12-07 | Proposed | operador (item 1, P5); itens 2 a 5: arquiteto-senior, falta a ratificação |
 | [ADR-0008](adr/ADR-0008-model-registry-and-index-model-guard.md) | Registro fechado de modelos, id e hash do modelo no manifesto e nenhuma mistura de modelos no store | 2026-12-08 | Proposed | arquiteto-senior; falta a ratificação do operador |
+| [ADR-0009](adr/ADR-0009-application-sbom-generation-parameters.md) | SBOM das dependências: gerador fixado, escopo do `Cargo.lock` inteiro e normalização | 2026-12-18 | Proposed | arquiteto-senior; falta a ratificação do operador |
 
 ## Resumos
 
@@ -121,3 +122,17 @@ Regras do registro (ADR-0002):
   - um bundle do L6 com outro `tokenizer.json` ou `config.json` deixa de carregar;
   - os bundles multilíngues têm ~460 MB e levam de 1,5 a 2 s para carregar por processo;
   - modelo novo é mudança de código (linha no registro, fixture de paridade e números da suíte), nunca de configuração.
+
+### ADR-0009: SBOM das dependências: gerador fixado, escopo do `Cargo.lock` inteiro e normalização
+- **Data:** 2026-12-18 · **Status:** Proposed · **Quem decidiu:** arquiteto-senior, no desenho da M2.2 (#37); falta a ratificação do operador.
+- **Contexto:** o ADR-0003 manda gerar o SBOM das dependências com o `cargo-cyclonedx`, determinístico e com os crates opcionais, mas deixa a versão, as flags e a normalização para a fase 2. Sem flag, a ferramenta resolve só as features padrão e o target da máquina; o `bom-ref` da raiz traz o caminho absoluto do clone; e a versão da ferramenta vai dentro do JSON.
+- **Decisão:**
+  - `cargo-cyclonedx` 0.5.10, JSON, CycloneDX 1.5; o script recusa outra versão (DM2.2-a);
+  - `--all-features --target all`: todos os crates que o `Cargo.lock` trava, sem as dependências de desenvolvimento (DM2.2-b);
+  - sem `serialNumber` e sem `metadata.timestamp`, caminho absoluto trocado por `file://.`, arrays e chaves em ordem, geração `--locked`, offline e atômica (DM2.2-c);
+  - validação do schema local, com os schemas 1.5 copiados e o `jsonschema` do Python, só nos testes (DM2.2-d);
+  - o `osv-scanner` roda com `--config=osv-scanner.toml` no `check-all.sh` e no CI, porque o scan recursivo lê o SBOM e a exceção da raiz não vale para o `sbom/` (testado com a 2.6.0) (DM2.2-e).
+- **Consequências:**
+  - mesmo commit, mesmo arquivo em qualquer máquina com a ferramenta fixada; trocar a versão é mudança de desenho;
+  - o arquivo lista crates que só outros sistemas usam (`windows-sys`), de propósito;
+  - o dev precisa do `cargo-cyclonedx` 0.5.10 e do `jq`; o `check-all.sh` acusa a ferramenta ausente, nunca a aprova; o CI não a instala.
