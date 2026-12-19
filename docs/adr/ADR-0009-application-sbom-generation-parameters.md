@@ -3,12 +3,27 @@
 - **Status:** Accepted
 - **Date (UTC):** 2026-12-18
 - **Authors:** arquiteto-senior (agent)
-- **Deciders:** awaits the operator's ratification
+- **Deciders:** the operator (chat, 2026-12-18)
 
 ## Status history
 
 - **2026-12-18:** Proposed in the M2.2 design (`docs/desenho/M2.2.md`, latent-lynx#37).
 - **2026-12-18:** Accepted by the operator.
+- **2026-12-19:** Amended by the arquiteto-senior (agent) after the review of latent-lynx PR #63 (see below). The operator's acceptance covers the text of 2026-12-18; the amendment is reported to the operator in that PR.
+
+## Amendment 2026-12-19 (root identifier; premises executed)
+
+The review of PR #63 reproduced a defect in item 3, and the premises below were executed on this host on 2026-12-19 (`cargo-cyclonedx` 0.5.10, cargo 1.100.1).
+
+- **Root identifier.** Cargo writes the root `PackageId` as `path+file://<dir>#<version>` when the folder name equals the package name, and as `path+file://<dir>#<name>@<version>` otherwise. Rewriting `file://<dir>` to `file://.` leaves that difference, so the same commit gave a different file per clone folder name (3 lines differ). Read the path rewrite of item 3 as follows:
+  1. the root id is the `resolve.root` of the `cargo metadata --locked --offline` call that checks the lockfile; it is the exact string the tool writes, also when the path goes through a symlink (cargo keeps the logical path);
+  2. every occurrence of that id in any string becomes `path+file://.#<name>@<version>`;
+  3. only then is any remaining `file://<workspace_root>` rewritten to `file://.`;
+  4. the wrapper fails if any string still contains the workspace root.
+  Tested: the same minimal crate in a folder named after the package, in a folder with another name and through a symlink gives three identical files with no path in any string.
+- **Premises executed.** The Context list below, read from source, holds when executed: no `serialNumber` and a 1970 `metadata.timestamp` with `SOURCE_DATE_EPOCH=0`; the root `bom-ref` carries the absolute path; `metadata.tools` records 0.5.10; the output is written next to `Cargo.toml`; the root `license-file` gives a license named `Unknown` with the text attached; on this repository, 201 components with `--all-features` (the `candle-*` crates and `tokenizers` included) and 58 without. The sentence "These are read from source, not yet executed on this host" no longer holds.
+
+The text of items 1 to 6 is unchanged.
 
 ## Context
 

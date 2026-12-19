@@ -14,6 +14,6 @@ metadata:
   **Why:** o operador quer que o produto entregue faça de verdade o que promete, e não um esqueleto de teste.
   **How to apply:** em artefato publicado, nunca suponha o caminho do `mock`; na dúvida, suponha o caminho real e pergunte.
 - `ci.yml`/`osv-scanner.yml` rodam em push no `main` sem `paths-ignore` de docs (gasto de cota).
-- M2.2/M2.3 (2026-12-18): as premissas do `cargo-cyclonedx` 0.5.10 (bom-ref da raiz com caminho absoluto, `SOURCE_DATE_EPOCH` tira o `serialNumber`, sem flag some o `candle`, arquivo escrito ao lado do `Cargo.toml`) foram lidas do código-fonte, não executadas: a ferramenta não estava no host e não instalei (o `cargo install` compila em `/tmp`, que é RAM).
-  **Why:** a regra manda testar premissa; o D2.2-1 é o teste, primeiro passo do dev.
-  **How to apply:** se o dev relatar falha no D2.2-1, a normalização do ADR-0009 é o que muda; revise o desenho antes do `feat:`.
+- M2.2 (PR #63, 2026-12-19): premissa de ferramenta lida só do fonte deixou passar um defeito. A normalização "troca `file://<dir>` por `file://.`" dependia do nome da pasta do clone (o `PackageId` da raiz é `#<versão>` ou `#<nome>@<versão>`), e o teste D2.2-4 usava duas pastas com a mesma forma de nome. O revisor-cego achou; virou emenda datada no ADR-0009, já aceito.
+  **Why:** ADR aceito não se reescreve, e cada emenda pesa para o operador; testar a premissa antes de gravar sai mais barato.
+  **How to apply:** premissa de ferramenta se executa antes de gravar (o D2.2-1 do dev é a reconfirmação, não o primeiro teste). Teste de "independe do lugar" varia o nome da pasta, inclusive um igual ao do pacote, e um symlink.

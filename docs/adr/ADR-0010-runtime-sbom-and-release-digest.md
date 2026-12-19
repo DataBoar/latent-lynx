@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date (UTC):** 2026-12-18
 - **Authors:** arquiteto-senior (agent)
-- **Deciders:** awaits the operator's ratification
+- **Deciders:** the operator (chat, 2026-12-18), including the reading of T2.2
 
 ## Status history
 
@@ -28,7 +28,7 @@ The Release ships one tarball per target with the `latent-lynx` executable insid
 - T2.2 is satisfied by the release copy, and ADR-0003 item 3 still holds for the committed file.
 - Publishing the release copy and binding it to provenance is task M2.4, which also changes the M1.2 rule that the Release has no other file.
 - Another published target means one runtime BOM per target, and this ADR is revised.
-- The operator confirms the reading of T2.2 (digest in the release copy, of the executable). Another reading changes item 2 and needs an ADR-0003 amendment.
+- The operator confirmed the reading of T2.2 (digest in the release copy, of the executable) on 2026-12-18. Another reading would have changed item 2 and needed an ADR-0003 amendment.
 
 ## References
 

@@ -22,8 +22,8 @@ Regras do registro (ADR-0002):
 | [ADR-0006](adr/ADR-0006-published-binary-built-with-candle.md) | O binário publicado é compilado com `--features candle` | 2026-12-07 | Accepted | operador (P4) |
 | [ADR-0007](adr/ADR-0007-default-embedder-candle-explicit-mock.md) | O padrão da CLI é o `candle`; o `mock` só roda quando pedido | 2026-12-07 | Proposed | operador (item 1, P5); itens 2 a 5: arquiteto-senior, falta a ratificação |
 | [ADR-0008](adr/ADR-0008-model-registry-and-index-model-guard.md) | Registro fechado de modelos, id e hash do modelo no manifesto e nenhuma mistura de modelos no store | 2026-12-08 | Proposed | arquiteto-senior; falta a ratificação do operador |
-| [ADR-0009](adr/ADR-0009-application-sbom-generation-parameters.md) | SBOM das dependências: gerador fixado, escopo do `Cargo.lock` inteiro e normalização | 2026-12-18 | Proposed | arquiteto-senior; falta a ratificação do operador |
-| [ADR-0010](adr/ADR-0010-runtime-sbom-and-release-digest.md) | SBOM do binário: identidade do executável, versionado sem digest, cópia de release com digest | 2026-12-18 | Proposed | arquiteto-senior; falta a ratificação do operador (leitura do T2.2) |
+| [ADR-0009](adr/ADR-0009-application-sbom-generation-parameters.md) | SBOM das dependências: gerador fixado, escopo do `Cargo.lock` inteiro e normalização | 2026-12-18 | Accepted em 2026-12-18, com emenda de 2026-12-19 | operador, no chat |
+| [ADR-0010](adr/ADR-0010-runtime-sbom-and-release-digest.md) | SBOM do binário: identidade do executável, versionado sem digest, cópia de release com digest | 2026-12-18 | Accepted em 2026-12-18 | operador, no chat (inclusive a leitura do T2.2) |
 
 ## Resumos
 
@@ -125,12 +125,13 @@ Regras do registro (ADR-0002):
   - modelo novo é mudança de código (linha no registro, fixture de paridade e números da suíte), nunca de configuração.
 
 ### ADR-0009: SBOM das dependências: gerador fixado, escopo do `Cargo.lock` inteiro e normalização
-- **Data:** 2026-12-18 · **Status:** Proposed · **Quem decidiu:** arquiteto-senior, no desenho da M2.2 (#37); falta a ratificação do operador.
+- **Data:** 2026-12-18 · **Status:** Accepted em 2026-12-18, com emenda de 2026-12-19 · **Quem decidiu:** operador, no chat, em 2026-12-18, sobre a proposta do arquiteto-senior no desenho da M2.2 (#37). A emenda é do arquiteto-senior, da revisão do PR #63.
 - **Contexto:** o ADR-0003 manda gerar o SBOM das dependências com o `cargo-cyclonedx`, determinístico e com os crates opcionais, mas deixa a versão, as flags e a normalização para a fase 2. Sem flag, a ferramenta resolve só as features padrão e o target da máquina; o `bom-ref` da raiz traz o caminho absoluto do clone; e a versão da ferramenta vai dentro do JSON.
 - **Decisão:**
   - `cargo-cyclonedx` 0.5.10, JSON, CycloneDX 1.5; o script recusa outra versão (DM2.2-a);
   - `--all-features --target all`: todos os crates que o `Cargo.lock` trava, sem as dependências de desenvolvimento (DM2.2-b);
   - sem `serialNumber` e sem `metadata.timestamp`, caminho absoluto trocado por `file://.`, arrays e chaves em ordem, geração `--locked`, offline e atômica (DM2.2-c);
+  - **emenda de 2026-12-19:** o id do pacote raiz muda de forma com o nome da pasta do clone (`#0.1.0` ou `#latent-lynx@0.1.0`); a normalização o tira do `resolve.root` do `cargo metadata` e o troca por `path+file://.#<nome>@<versão>` antes da troca do caminho, e falha se sobrar o caminho; as premissas lidas do fonte foram executadas e valem;
   - validação do schema local, com os schemas 1.5 copiados e o `jsonschema` do Python, só nos testes (DM2.2-d);
   - o `osv-scanner` roda com `--config=osv-scanner.toml` no `check-all.sh` e no CI, porque o scan recursivo lê o SBOM e a exceção da raiz não vale para o `sbom/` (testado com a 2.6.0) (DM2.2-e).
 - **Consequências:**
@@ -139,7 +140,7 @@ Regras do registro (ADR-0002):
   - o dev precisa do `cargo-cyclonedx` 0.5.10 e do `jq`; o `check-all.sh` acusa a ferramenta ausente, nunca a aprova; o CI não a instala.
 
 ### ADR-0010: SBOM do binário: identidade do executável, versionado sem digest, cópia de release com digest
-- **Data:** 2026-12-18 · **Status:** Proposed · **Quem decidiu:** arquiteto-senior, no desenho da M2.3 (#38); falta a ratificação do operador, inclusive da leitura do T2.2.
+- **Data:** 2026-12-18 · **Status:** Accepted em 2026-12-18 · **Quem decidiu:** operador, no chat, em 2026-12-18, inclusive a leitura do T2.2, sobre a proposta do arquiteto-senior no desenho da M2.3 (#38).
 - **Contexto:** o ADR-0003, item 3, define o SBOM do binário pela identidade, pelo target e pela feature (`candle`, P4) e não versiona o hash; o T2.2 pede que ele aponte o digest do artefato.
 - **Decisão:**
   - documento CycloneDX 1.5 feito pelo script com `jq`, sem o `cargo-cyclonedx`: o executável em `metadata.component`, o target e a feature como propriedades, sem componentes nem licenças (DM2.3-a);
