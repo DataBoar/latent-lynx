@@ -130,7 +130,7 @@ d226() {
         || { rm -rf "$T"; return 1; }
     TREE_SET=$(cargo tree --locked --offline --all-features --target all \
             -e normal,build --prefix none --format '{p}' 2>/dev/null \
-        | sed -e 's/ (*)$//' -e 's/ (proc-macro)$//' -e 's/ v/@/' \
+        | sed -e 's/ (\*)$//' -e 's/ (proc-macro)$//' -e 's/ v/@/' \
         | grep -v '^latent-lynx@' | sort -u) \
         || { rm -rf "$T"; return 1; }
     [ "$SBOM_SET" = "$TREE_SET" ] || { rm -rf "$T"; return 1; }
@@ -148,7 +148,7 @@ d227() {
     jq -e '.metadata.component.licenses[0].license | has("id") or has("expression")' "$F" \
         >/dev/null 2>&1 && { rm -rf "$T"; return 1; }
     # a do serde é a expressão do manifest dele
-    jq -e '.components[] | select(.name == "serde") | .licenses[0].license.expression == "MIT OR Apache-2.0"' \
+    jq -e '.components[] | select(.name == "serde") | .licenses[0].expression == "MIT OR Apache-2.0"' \
         "$F" >/dev/null 2>&1 || { rm -rf "$T"; return 1; }
     rm -rf "$T"
     return 0
@@ -428,7 +428,7 @@ fixture_copy() {
 tool_run() {
     local manifest="$1" workdir="$2" outname="$3" extra="$4"
     (
-        cd "$workdir"
+        cd "$workdir" || exit 1
         SOURCE_DATE_EPOCH=0 CARGO_NET_OFFLINE=true \
             cargo-cyclonedx cyclonedx \
             --manifest-path "$manifest" \
