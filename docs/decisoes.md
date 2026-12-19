@@ -23,6 +23,7 @@ Regras do registro (ADR-0002):
 | [ADR-0007](adr/ADR-0007-default-embedder-candle-explicit-mock.md) | O padrão da CLI é o `candle`; o `mock` só roda quando pedido | 2026-12-07 | Proposed | operador (item 1, P5); itens 2 a 5: arquiteto-senior, falta a ratificação |
 | [ADR-0008](adr/ADR-0008-model-registry-and-index-model-guard.md) | Registro fechado de modelos, id e hash do modelo no manifesto e nenhuma mistura de modelos no store | 2026-12-08 | Proposed | arquiteto-senior; falta a ratificação do operador |
 | [ADR-0009](adr/ADR-0009-application-sbom-generation-parameters.md) | SBOM das dependências: gerador fixado, escopo do `Cargo.lock` inteiro e normalização | 2026-12-18 | Proposed | arquiteto-senior; falta a ratificação do operador |
+| [ADR-0010](adr/ADR-0010-runtime-sbom-and-release-digest.md) | SBOM do binário: identidade do executável, versionado sem digest, cópia de release com digest | 2026-12-18 | Proposed | arquiteto-senior; falta a ratificação do operador (leitura do T2.2) |
 
 ## Resumos
 
@@ -136,3 +137,15 @@ Regras do registro (ADR-0002):
   - mesmo commit, mesmo arquivo em qualquer máquina com a ferramenta fixada; trocar a versão é mudança de desenho;
   - o arquivo lista crates que só outros sistemas usam (`windows-sys`), de propósito;
   - o dev precisa do `cargo-cyclonedx` 0.5.10 e do `jq`; o `check-all.sh` acusa a ferramenta ausente, nunca a aprova; o CI não a instala.
+
+### ADR-0010: SBOM do binário: identidade do executável, versionado sem digest, cópia de release com digest
+- **Data:** 2026-12-18 · **Status:** Proposed · **Quem decidiu:** arquiteto-senior, no desenho da M2.3 (#38); falta a ratificação do operador, inclusive da leitura do T2.2.
+- **Contexto:** o ADR-0003, item 3, define o SBOM do binário pela identidade, pelo target e pela feature (`candle`, P4) e não versiona o hash; o T2.2 pede que ele aponte o digest do artefato.
+- **Decisão:**
+  - documento CycloneDX 1.5 feito pelo script com `jq`, sem o `cargo-cyclonedx`: o executável em `metadata.component`, o target e a feature como propriedades, sem componentes nem licenças (DM2.3-a);
+  - o arquivo versionado não tem digest; o modo de release escreve o mesmo documento com o SHA-256 do executável `latent-lynx`, não do `.tar.gz` (DM2.3-b);
+  - target e feature em constantes do script, conferidas contra o `release.yml` por teste (DM2.3-c).
+- **Consequências:**
+  - o T2.2 fica com a cópia de release, e o item 3 do ADR-0003 continua valendo para o arquivo versionado;
+  - publicar a cópia de release e ligá-la à procedência é da M2.4, que muda a regra da M1.2 de que a Release não tem outro arquivo;
+  - outro target publicado exige um SBOM do binário por target e a revisão deste ADR.

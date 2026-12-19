@@ -14,3 +14,6 @@ metadata:
   **Why:** o operador quer que o produto entregue faça de verdade o que promete, e não um esqueleto de teste.
   **How to apply:** em artefato publicado, nunca suponha o caminho do `mock`; na dúvida, suponha o caminho real e pergunte.
 - `ci.yml`/`osv-scanner.yml` rodam em push no `main` sem `paths-ignore` de docs (gasto de cota).
+- M2.2/M2.3 (2026-12-18): as premissas do `cargo-cyclonedx` 0.5.10 (bom-ref da raiz com caminho absoluto, `SOURCE_DATE_EPOCH` tira o `serialNumber`, sem flag some o `candle`, arquivo escrito ao lado do `Cargo.toml`) foram lidas do código-fonte, não executadas: a ferramenta não estava no host e não instalei (o `cargo install` compila em `/tmp`, que é RAM).
+  **Why:** a regra manda testar premissa; o D2.2-1 é o teste, primeiro passo do dev.
+  **How to apply:** se o dev relatar falha no D2.2-1, a normalização do ADR-0009 é o que muda; revise o desenho antes do `feat:`.
