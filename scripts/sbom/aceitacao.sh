@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# aceitacao.sh — aceitação de caixa-preta dos SBOMs (M2.2: A2.2-1 a A2.2-5).
-# Rodada à mão contra o SHA do PR do dev, fora do check-all (docs/desenho/M2.2.md).
+# aceitacao.sh — aceitação de caixa-preta dos SBOMs (M2.2: A2.2-1 a A2.2-5;
+# M2.3: A2.3-1 a A2.3-4).
+# Rodada à mão contra o SHA do PR do dev, fora do check-all (docs/desenho/M2.2.md
+# e M2.3.md).
 # Exit 0 se todos os casos passam, 1 se algum falha. Pré-condição ausente é falha.
 # Requer: cargo-cyclonedx 0.5.10, jq, python3 com jsonschema e referencing, git.
 # Antes: cargo fetch --locked (o gerador roda offline).
+# O A2.3-3 compila o binário candle de release (minutos na primeira vez).
 
 set -uo pipefail
 
@@ -12,6 +15,8 @@ cd "$ROOT" || exit 1
 GEN="$ROOT/scripts/generate-sbom.sh"
 SCHEMAS="$ROOT/scripts/sbom/schema"
 APP=sbom-application.cdx.json
+RUNTIME=sbom-runtime.cdx.json
+TARGET=x86_64-unknown-linux-gnu
 
 TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
@@ -169,11 +174,91 @@ a2_2_5() {
             "generate-sbom: fatal: cargo_cyclonedx_version: esperado 0.5.10, encontrado 0.5.9"
 }
 
+# --- M2.3 -------------------------------------------------------------------
+
+versao() {
+    cargo metadata --no-deps --offline --format-version 1 | jq -r '.packages[0].version'
+}
+
+# O documento inteiro do contrato (docs/desenho/M2.3.md, "O documento"): assim,
+# não há digest, mock, pesos, componentes nem outro campo.
+a2_3_1() {
+    versionado "$RUNTIME" && schema_valido "$TMP/versionado-$RUNTIME" || return 1
+    local v
+    v="$(versao)" && [ -n "$v" ] || { erro "sem a versão do Cargo.toml"; return 1; }
+    jq -S --indent 2 -n --arg v "$v" --arg t "$TARGET" '{
+        bomFormat: "CycloneDX", specVersion: "1.5", version: 1,
+        metadata: {component: {
+            type: "application", name: "latent-lynx", version: $v,
+            "bom-ref": ("latent-lynx@" + $v),
+            properties: [
+                {name: "cdx:rustc:sbom:target:triple", value: $t},
+                {name: "latent-lynx:cargo:features", value: "candle"}]}}}' \
+        >"$TMP/contrato.json" || return 1
+    diff "$TMP/contrato.json" "$TMP/versionado-$RUNTIME" ||
+        erro "o sbom-runtime versionado difere do documento do contrato"
+}
+
+a2_3_2() {
+    versionado "$RUNTIME" && gerar "$TMP/b2" &&
+        iguais "$TMP/b2/$RUNTIME" "$TMP/versionado-$RUNTIME"
+}
+
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+
+a2_3_3() {
+    [ -f "$GEN" ] || { erro "scripts/generate-sbom.sh não existe"; return 1; }
+    versionado "$RUNTIME" || return 1
+    local v bin digest pacote
+    cargo build --release --locked --features candle --target "$TARGET" --quiet ||
+        { erro "o build candle de release falhou"; return 1; }
+    bin="${CARGO_TARGET_DIR:-$ROOT/target}/$TARGET/release/latent-lynx"
+    bash "$GEN" --release-binary "$bin" --output "$TMP/release.cdx.json" >"$TMP/stdout" ||
+        { erro "o modo de release falhou"; return 1; }
+    [ ! -s "$TMP/stdout" ] || { erro "o stdout do gerador não está vazio"; return 1; }
+    schema_valido "$TMP/release.cdx.json" || return 1
+    digest="$(jq -r '.metadata.component.hashes | if length == 1 and .[0].alg == "SHA-256"
+        then .[0].content else "" end' "$TMP/release.cdx.json")"
+    [ "$digest" = "$(sha "$bin")" ] ||
+        { erro "digest do SBOM '$digest' difere do binário $(sha "$bin")"; return 1; }
+    jq -S --indent 2 'del(.metadata.component.hashes)' "$TMP/release.cdx.json" >"$TMP/sem-hash.json"
+    iguais "$TMP/sem-hash.json" "$TMP/versionado-$RUNTIME" || return 1
+
+    v="$(versao)"
+    scripts/release/package.sh "v$v" "$TARGET" "$bin" "$TMP/dist" ||
+        { erro "package.sh falhou"; return 1; }
+    pacote="latent-lynx-$v-$TARGET"
+    tar -xzf "$TMP/dist/$pacote.tar.gz" -C "$TMP/dist" || return 1
+    [ "$(sha "$TMP/dist/$pacote/latent-lynx")" = "$digest" ] ||
+        { erro "o binário do pacote tem outro SHA-256"; return 1; }
+
+    cp "$bin" "$TMP/adulterado" && printf 'x' >>"$TMP/adulterado" || return 1
+    [ "$(sha "$TMP/adulterado")" != "$digest" ] || erro "binário adulterado confere com o SBOM"
+}
+
+# Mecânico: as partes exigidas estão lá, e toda linha que fala em atestado é uma
+# negação ou remete ao futuro. O sentido do texto o revisor confere lendo.
+a2_3_4() {
+    local doc=docs/ops/SBOM.md termo
+    [ -f "$doc" ] || { erro "$doc não existe"; return 1; }
+    for termo in 'cont[eê]iner' 'imagem' 'syft' 'pesos' 'sha256sum' 'hashes' \
+        'sbom-runtime\.cdx\.json' 'sbom-application\.cdx\.json'; do
+        grep -qiE "$termo" "$doc" || { erro "$doc não cita '$termo'"; return 1; }
+    done
+    if grep -iE 'atest|attest' "$doc" | grep -viE 'não|nem |sem |ainda|futur|M2\.4'; then
+        erro "as linhas acima falam em atestado sem negar"
+    fi
+}
+
 run_case A2.2-1 a2_2_1
 run_case A2.2-2 a2_2_2
 run_case A2.2-3 a2_2_3
 run_case A2.2-4 a2_2_4
 run_case A2.2-5 a2_2_5
+run_case A2.3-1 a2_3_1
+run_case A2.3-2 a2_3_2
+run_case A2.3-3 a2_3_3
+run_case A2.3-4 a2_3_4
 
 echo "aceitacao sbom: $PASS passaram, $FAIL falharam"
 [ "$FAIL" -eq 0 ]
