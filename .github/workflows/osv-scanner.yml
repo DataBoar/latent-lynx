@@ -37,4 +37,4 @@ jobs:
       - name: Scan dependency manifests
         # --allow-no-lockfiles: missing Cargo.lock is an honest zero (not
         # exit 128). Present lockfile still reports real advisories.
-        run: ./osv-scanner scan source -r . --allow-no-lockfiles
+        run: ./osv-scanner scan source -r --config=osv-scanner.toml . --allow-no-lockfiles

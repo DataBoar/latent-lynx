@@ -54,6 +54,12 @@ if [ "$SEC_ONLY" -eq 0 ]; then
     AUSENTES+=("LYNX_MODEL_DIR")
   fi
   _run "release scripts" bash scripts/release/test.sh
+  if ! python3 -c 'import jsonschema' >/dev/null 2>&1; then
+    printf '\033[33m    sbom scripts: python3-jsonschema ausente — nao verificado (isto NAO e aprovacao)\033[0m\n' >&2
+    AUSENTES+=("python3-jsonschema")
+  elif _need cargo-cyclonedx; then
+    _run "sbom scripts" bash scripts/sbom/test.sh
+  fi
   _need cargo-audit && _run "cargo audit" cargo audit
   if [ -f deny.toml ]; then
     _need cargo-deny && _run "cargo deny" cargo deny check advisories bans licenses sources
@@ -69,7 +75,7 @@ if [ "$SKIP_SEC" -eq 0 ]; then
   # --allow-no-lockfiles: if Cargo.lock is missing, an empty scan is an honest
   # zero (exit 0), not exit 128. When the lockfile is present, osv-scanner still
   # reports real advisories (see issue #14).
-  _need osv-scanner && _run "osv-scanner" osv-scanner scan source -r . --allow-no-lockfiles
+  _need osv-scanner && _run "osv-scanner" osv-scanner scan source -r --config=osv-scanner.toml . --allow-no-lockfiles
   if [ -d .github/workflows ]; then
     _need zizmor && _run "zizmor" zizmor .github/workflows/ --persona=regular --min-severity=high
   fi

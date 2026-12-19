@@ -229,6 +229,7 @@ As que já rodam (`scripts/check-all.sh` e `.github/workflows/`), cada uma com o
 | `gitleaks` | segredo no histórico | check-all |
 | `zizmor` | falhas de segurança nos workflows | check-all |
 | `semgrep` (`p/rust`, `p/secrets`) | padrões inseguros no código | check-all |
+| `cargo-cyclonedx` 0.5.10 (`scripts/generate-sbom.sh`) | inventário CycloneDX das dependências Cargo, determinístico | check-all |
 | Actions pinadas por SHA de 40 hex | nenhuma Action muda sem um commit | CI (e o teste D1.2-12 da M1.2) |
 
 Equivalentes das sugeridas para Python, ainda **não adotadas**. Cada uma entra pela tarefa que precisar dela, com o desenho dizendo por quê:
