@@ -10,6 +10,6 @@ Quando a tarefa é script (não código Rust), o desenho pede `scripts/<área>/a
 **Why:** a marca é do `cargo test`; M2.2/M2.3 seguem o arranjo da M1.2 (2026-12-19).
 
 **How to apply:**
-- "Falha antes da implementação" não prova que o script passa depois. Faça um gerador de referência no scratchpad, copie para o caminho real no clone, rode a aceitação (9 PASSOU) e apague só esses arquivos.
+- "Falha antes da implementação" não prova que o script passa depois. Faça um gerador de referência temporário, fora do repositório, copie para o caminho real no clone, rode a aceitação (9 PASSOU) e apague só esses arquivos.
 - "Arquivo versionado" é lido com `git show :caminho`, então o auto-teste precisa de `git add` e depois `git reset -- caminho`.
 - Schema CycloneDX: validador próprio, com sha256 dos schemas da tag upstream e controle negativo, sem depender do `validate.py` do dev.
