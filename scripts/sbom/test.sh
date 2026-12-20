@@ -37,6 +37,7 @@ d222() {
     mkdir -p "$T/o1" "$T/o2"
     gen_ok "$T/o1" || { rm -rf "$T"; return 1; }
     gen_ok "$T/o2" || { rm -rf "$T"; return 1; }
+    [ -z "$(find "$REPO_ROOT" -maxdepth 1 -name '.sbom-gen-*')" ] || { rm -rf "$T"; return 1; }
     cmp -s "$T/o1/sbom-application.cdx.json" "$T/o2/sbom-application.cdx.json"
     rc=$?
     rm -rf "$T"
@@ -72,6 +73,7 @@ d224() {
         || { rm -rf "$T"; return 1; }
     gen_ok "$T/o3" "--manifest-path $T/link/Cargo.toml" \
         || { rm -rf "$T"; return 1; }
+    [ -z "$(find "$T" -name '.sbom-gen-*')" ] || { rm -rf "$T"; return 1; }
     F1="$T/o1/sbom-application.cdx.json"
     F2="$T/o2/sbom-application.cdx.json"
     F3="$T/o3/sbom-application.cdx.json"
@@ -87,6 +89,17 @@ d224() {
     done
     rm -rf "$T"
     return 0
+}
+
+# D2.2-17: --manifest-path relativo à pasta de quem chama.
+d2217() {
+    local T rc
+    T=$(mktemp -d) || return 1
+    fixture_copy crate-min "$T" || { rm -rf "$T"; return 1; }
+    ( cd "$T" && gen_ok "$T/o1" "--manifest-path crate-min/Cargo.toml" )
+    rc=$?
+    rm -rf "$T"
+    return $rc
 }
 
 # D2.2-5 (T2.2): o arquivo passa no validate.py e tem as propriedades do contrato.
@@ -255,7 +268,7 @@ d2212_one() {
         || { rm -rf "$T"; return 1; }
     [ "$(ls -A "$T/o")" = "sbom-application.cdx.json" ] || { rm -rf "$T"; return 1; }
     # nenhum .json temporário na pasta do manifest (a cópia da fixture)
-    [ -z "$(ls "$T/manifest"/*/*.json 2>/dev/null)" ] || { rm -rf "$T"; return 1; }
+    [ -z "$(find "$T/manifest" -name '*.json' 2>/dev/null)" ] || { rm -rf "$T"; return 1; }
     rm -rf "$T"
     return 0
 }
@@ -330,7 +343,7 @@ EOF
     [ "$(cat "$T/o/sbom-application.cdx.json")" = "conteudo-conhecido-do-gate" ] \
         || { rm -rf "$T"; return 1; }
     [ "$(ls -A "$T/o")" = "sbom-application.cdx.json" ] || { rm -rf "$T"; return 1; }
-    [ -z "$(ls "$T/manifest/crate-min"/*.json 2>/dev/null)" ] || { rm -rf "$T"; return 1; }
+    [ -z "$(find "$T/manifest/crate-min" -name '*.json' 2>/dev/null)" ] || { rm -rf "$T"; return 1; }
     rm -rf "$T"
     return 0
 }
@@ -369,7 +382,7 @@ EOF
         || { rm -rf "$T"; return 1; }
     [ "$(ls -A "$T/o")" = "sbom-application.cdx.json" ] || { rm -rf "$T"; return 1; }
     # o <nome>.json inválido não existe mais ao lado do Cargo.toml
-    [ -z "$(ls "$T/manifest/crate-min"/*.json 2>/dev/null)" ] || { rm -rf "$T"; return 1; }
+    [ -z "$(find "$T/manifest/crate-min" -name '*.json' 2>/dev/null)" ] || { rm -rf "$T"; return 1; }
     rm -rf "$T"
     return 0
 }
@@ -517,6 +530,7 @@ run_test "D2.2-1: premissas (ferramenta direta, crate-min e repositório)" premi
 run_test "D2.2-2: T2.1 — duas execuções idênticas" d222
 run_test "D2.2-3: ambiente herdado não muda o arquivo" d223
 run_test "D2.2-4: nome da pasta e symlink não mudam o arquivo" d224
+run_test "D2.2-17: --manifest-path relativo à pasta de quem chama" d2217
 run_test "D2.2-5: T2.2 — válido no schema 1.5, sem serialNumber nem timestamp" d225
 run_test "D2.2-6: components == cargo tree (201=201)" d226
 run_test "D2.2-7: licenças do manifest, sem invenção" d227
