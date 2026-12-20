@@ -279,11 +279,11 @@ a2_3_3() {
 a2_3_4() {
     local doc=docs/ops/SBOM.md termo
     [ -f "$doc" ] || { erro "$doc não existe"; return 1; }
-    for termo in 'cont[eê]iner' 'imagem' 'syft' 'pesos' 'sha256sum' 'hashes' \
+    for termo in 'cont(e|ê|Ê)iner' 'imagem' 'syft' 'pesos' 'sha256sum' 'hashes' \
         'sbom-runtime\.cdx\.json' 'sbom-application\.cdx\.json'; do
         grep -qiE "$termo" "$doc" || { erro "$doc não cita '$termo'"; return 1; }
     done
-    if grep -iE 'atest|attest' "$doc" | grep -viE 'não|nem |sem |ainda|futur|M2\.4'; then
+    if grep -iE '(\b|_)(atest|attest)' "$doc" | grep -viE 'n(ã|Ã)o|nem |sem |ainda|futur|M2\.4'; then
         erro "as linhas acima falam em atestado sem negar"
     fi
 }
