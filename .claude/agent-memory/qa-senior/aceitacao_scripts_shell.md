@@ -13,3 +13,4 @@ Quando a tarefa é script (não código Rust), o desenho pede `scripts/<área>/a
 - "Falha antes da implementação" não prova que o script passa depois. Faça um gerador de referência temporário, fora do repositório, copie para o caminho real no clone, rode a aceitação (9 PASSOU) e apague só esses arquivos.
 - "Arquivo versionado" é lido com `git show :caminho`, então o auto-teste precisa de `git add` e depois `git reset -- caminho`.
 - Schema CycloneDX: validador próprio, com sha256 dos schemas da tag upstream e controle negativo, sem depender do `validate.py` do dev.
+- Grep em aceitação: em `LC_ALL=C` o `-i` não dobra letra acentuada (use alternância, `n(ã|Ã)o`), e `\b` trata `_` como letra. Sondar com `env -i ... bash` ou `/usr/bin/grep`: o `grep` do shell da ferramenta é uma função e responde diferente (M2.7, `scripts/sbom/test-aceitacao-doc.sh`).

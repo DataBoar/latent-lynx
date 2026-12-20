@@ -64,6 +64,8 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 - **M2.3** Gerar o SBOM do binário, com a adaptação sem contêiner documentada. *(R7)*
 - **M2.4** Procedência e atestado no release CI, com os estados de verificação e de falha documentados. *(R8; depende de M1.2)*
 - **M2.5** Gate de atualização dos SBOMs no `scripts/check-all.sh`. *(R9)*
+- **M2.7** Corrigir os greps do A2.3-4 em `scripts/sbom/aceitacao.sh`: `contêiner` sob `LC_ALL=C` e `atest` dentro de `latest`. *(issue #66; antes de liberar a M2.3)*
+- **M2.8** Sugestões em aberto das revisões do SBOM das dependências Cargo (PRs #63, #65 e #67). *(issue #68)*
 
 ### M3: ingest do finding-set e digest Tortoise (issue #25)
 - **M3.1** `docs/PLAN_FINDING_SET_INGEST.md` e o desenho do contrato finding-set→JSONL, alinhado com o KP#321 e com o reaproveitamento do `ConvertTo-LynxJsonl.ps1`. *(R10, R13; depende de P3)*
