@@ -21,6 +21,8 @@ fatal() {
 
 manifest="$REPO_ROOT/Cargo.toml"
 out_dir="$REPO_ROOT/sbom"
+release_binary=""
+release_output=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --manifest-path)
@@ -33,11 +35,27 @@ while [ $# -gt 0 ]; do
             out_dir="$2"
             shift 2
             ;;
+        --release-binary)
+            [ $# -ge 2 ] || fatal argumento_invalido "--release-binary precisa de um valor"
+            release_binary="$2"
+            shift 2
+            ;;
+        --output)
+            [ $# -ge 2 ] || fatal argumento_invalido "--output precisa de um valor"
+            release_output="$2"
+            shift 2
+            ;;
         *)
             fatal argumento_invalido "opção desconhecida: $1"
             ;;
     esac
 done
+
+# Esqueleto do modo de release (incremento 1 da M2.3): só o esqueleto, exit 1.
+if [ -n "$release_binary" ] || [ -n "$release_output" ]; then
+    echo "generate-sbom: fatal: not implemented" >&2
+    exit 1
+fi
 
 # Temporários: o arquivo lateral do cargo-cyclonedx (ao lado do Cargo.toml) e o
 # temporário da normalização (dentro do out-dir). O trap apaga os dois em
