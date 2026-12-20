@@ -7,7 +7,7 @@ Sem rede: os $ref são resolvidos só pelos três schemas copiados em
 scripts/sbom/schema/ (bom-1.5, spdx, jsf), montando um
 referencing.Registry pelos $id dos arquivos e usando o Draft7Validator.
 
-Exit: 0 válido; 1 inválido (imprime o caminho do erro); 2 sem o módulo
+Exit: 0 válido; 1 inválido (imprime o caminho do erro); 1 sem o módulo
 jsonschema (mensagem "jsonschema ausente" — nunca sucesso).
 """
 
@@ -25,7 +25,7 @@ def main() -> int:
         import referencing
     except ImportError:
         print("jsonschema ausente", file=sys.stderr)
-        return 2
+        return 1
 
     if len(sys.argv) != 2:
         print(f"uso: {sys.argv[0]} <arquivo.cdx.json>", file=sys.stderr)

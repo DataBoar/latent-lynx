@@ -87,6 +87,11 @@ root_ver=$(jq -r --arg id "$root_id" '.packages[] | select(.id == $id) | .versio
 
 # Passo 4: a ferramenta, com o ambiente fixado, escreve <base>.json ao lado do
 # Cargo.toml; o trap apaga.
+# O passo 4 faz cd para a pasta do manifest: um caminho relativo deixaria de valer.
+case $manifest in
+    /*) ;;
+    *) manifest="$PWD/$manifest" ;;
+esac
 mdir=$(dirname -- "$manifest")
 base=".sbom-gen-$$"
 side_json="$mdir/$base.json"
@@ -130,5 +135,6 @@ fi
 
 # Só no fim o mv para o nome final: qualquer falha antes deixa o arquivo
 # anterior intacto, e o trap leva o temporário embora.
-mv -f -- "$out_tmp" "$out_dir/sbom-application.cdx.json"
+mv -f -- "$out_tmp" "$out_dir/sbom-application.cdx.json" \
+    || fatal normalize_failed "não consegui gravar o arquivo final"
 out_tmp=""
