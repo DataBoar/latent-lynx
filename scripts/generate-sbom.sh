@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# scripts/generate-sbom.sh — SBOM CycloneDX das dependências Cargo, determinístico (M2.2)
+# scripts/generate-sbom.sh — SBOM CycloneDX das dependências e do binário, determinístico
 #
-# Gera <out-dir>/sbom-application.cdx.json com o cargo-cyclonedx 0.5.10 fixo,
-# normalizado para ser idêntico byte a byte em qualquer máquina no mesmo commit.
-# Contrato: docs/desenho/M2.2.md, seções "scripts/generate-sbom.sh" e "Normalização".
+# Gera <out-dir>/sbom-application.cdx.json (dependências, cargo-cyclonedx 0.5.10) e
+# <out-dir>/sbom-runtime.cdx.json (identidade do executável), normalizados para ser
+# idênticos byte a byte em qualquer máquina no mesmo commit. O modo de release
+# (--release-binary <binário> --output <arquivo>) escreve só o documento do binário,
+# com o SHA-256 do binário; sem cargo-cyclonedx e sem tocar o sbom/.
+# Contrato: docs/desenho/M2.2.md e docs/desenho/M2.3.md.
 #
 # Uso: scripts/generate-sbom.sh [--manifest-path <Cargo.toml>] [--out-dir <dir>]
+#      scripts/generate-sbom.sh --release-binary <binário> --output <arquivo> [--manifest-path <Cargo.toml>]
 # Exit 0 no sucesso, 1 em qualquer falha, com
 # "generate-sbom: fatal: <código>: <detalhe>" no stderr e stdout vazio.
 
@@ -13,6 +17,8 @@ set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CARGO_CYCLONEDX="${CARGO_CYCLONEDX:-cargo-cyclonedx}"
+RUNTIME_TARGET="x86_64-unknown-linux-gnu"
+RUNTIME_FEATURES="candle"
 
 fatal() {
     echo "generate-sbom: fatal: $1: $2" >&2
@@ -21,6 +27,7 @@ fatal() {
 
 manifest="$REPO_ROOT/Cargo.toml"
 out_dir="$REPO_ROOT/sbom"
+out_dir_given=0
 release_binary=""
 release_output=""
 while [ $# -gt 0 ]; do
@@ -33,6 +40,7 @@ while [ $# -gt 0 ]; do
         --out-dir)
             [ $# -ge 2 ] || fatal argumento_invalido "--out-dir precisa de um valor"
             out_dir="$2"
+            out_dir_given=1
             shift 2
             ;;
         --release-binary)
@@ -51,17 +59,21 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-# Esqueleto do modo de release (incremento 1 da M2.3): só o esqueleto, exit 1.
-if [ -n "$release_binary" ] || [ -n "$release_output" ]; then
-    echo "generate-sbom: fatal: not implemented" >&2
-    exit 1
-fi
+# Caminho absoluto antes de qualquer cargo metadata: os passos fazem cd, e o
+# workspace_root tem de ter a mesma forma nos dois modos.
+case $manifest in
+    /*) ;;
+    *) manifest="$PWD/$manifest" ;;
+esac
 
-# Temporários: o arquivo lateral do cargo-cyclonedx (ao lado do Cargo.toml) e o
-# temporário da normalização (dentro do out-dir). O trap apaga os dois em
-# qualquer saída, com sucesso ou falha, para nenhum dos dois sobrar.
+# Temporários: o arquivo lateral do cargo-cyclonedx (ao lado do Cargo.toml), o
+# temporário normalizado das dependências, o temporário do documento do binário
+# e o temporário do modo de release. O trap apaga todos em qualquer saída,
+# com sucesso ou falha, para nenhum sobrar.
 side_json=""
 out_tmp=""
+run_tmp=""
+rel_tmp=""
 cleanup() {
     if [ -n "$side_json" ]; then
         rm -f -- "$side_json"
@@ -69,14 +81,130 @@ cleanup() {
     if [ -n "$out_tmp" ]; then
         rm -f -- "$out_tmp"
     fi
+    if [ -n "$run_tmp" ]; then
+        rm -f -- "$run_tmp"
+    fi
+    if [ -n "$rel_tmp" ]; then
+        rm -f -- "$rel_tmp"
+    fi
 }
 trap cleanup EXIT
+
+# Monta o documento do binário (M2.3, DM2.3-a), só com jq. $1: versão;
+# $2: hash SHA-256 ("" omite o campo hashes). Saída: o JSON normalizado
+# (chaves em ordem, indent 2, quebra de linha no fim).
+build_runtime_doc() {
+    local ver="$1" hash="${2:-}"
+    jq -S --indent 2 -n \
+        --arg ver "$ver" \
+        --arg target "$RUNTIME_TARGET" \
+        --arg features "$RUNTIME_FEATURES" \
+        --arg hash "$hash" '
+        {
+            bomFormat: "CycloneDX",
+            specVersion: "1.5",
+            version: 1,
+            metadata: {
+                component:
+                    ({
+                        "bom-ref": ("latent-lynx@" + $ver),
+                        name: "latent-lynx",
+                        type: "application",
+                        version: $ver,
+                        properties: [
+                            {name: "cdx:rustc:sbom:target:triple", value: $target},
+                            {name: "latent-lynx:cargo:features", value: $features}
+                        ]
+                    }
+                    + (if $hash != "" then {hashes: [{alg: "SHA-256", content: $hash}]} else {} end))
+            }
+        }
+    '
+}
+
+# Lê a versão do pacote do manifest; só isso, não confere o Cargo.lock.
+# No sucesso imprime a versão; no falho imprime a linha 'error:' do cargo.
+version_of() {
+    local mf="$1" m meta_err err_line
+    meta_err=$(mktemp)
+    if ! m=$(cargo metadata --no-deps --offline --format-version 1 \
+            --manifest-path "$mf" 2>"$meta_err"); then
+        err_line=$(grep -m1 '^error:' "$meta_err" || echo "cargo metadata falhou sem linha 'error:'")
+        rm -f -- "$meta_err"
+        printf '%s\n' "$err_line"
+        return 1
+    fi
+    rm -f -- "$meta_err"
+    if ! meta=$(jq -r '.packages[0].version' <<<"$m"); then
+        echo "version ausente no metadata"
+        return 1
+    fi
+    if [ -z "$meta" ] || [ "$meta" = "null" ]; then
+        echo "version ausente no metadata"
+        return 1
+    fi
+    printf '%s\n' "$meta"
+}
+
+# ===== Modo de release: escreve só o <arquivo>, com o SHA-256 do binário. =====
+if [ -n "$release_binary" ] || [ -n "$release_output" ]; then
+    if { [ -n "$release_binary" ] && [ -z "$release_output" ]; } \
+        || { [ -z "$release_binary" ] && [ -n "$release_output" ]; } \
+        || [ "$out_dir_given" -eq 1 ]; then
+        fatal bad_args "--release-binary e --output entram juntos, sem --out-dir"
+    fi
+
+    # a mesma regra do scripts/release/package.sh: existe, é regular e é executável.
+    if [ ! -f "$release_binary" ] || [ ! -x "$release_binary" ]; then
+        fatal binary_missing "$release_binary"
+    fi
+
+    # não sobrescreve; a pasta de destino tem de existir.
+    if [ -e "$release_output" ]; then
+        fatal output_exists "$release_output"
+    fi
+    rel_outdir=$(dirname -- "$release_output")
+    if [ ! -d "$rel_outdir" ]; then
+        fatal output_dir_missing "$rel_outdir"
+    fi
+
+    command -v jq >/dev/null 2>&1 \
+        || fatal jq_missing "jq não encontrado no PATH"
+
+    if ! rel_ver=$(version_of "$manifest"); then
+        fatal cargo_metadata_failed "$rel_ver"
+    fi
+
+    bin_hash=$(sha256sum -- "$release_binary" | cut -d ' ' -f1)
+
+    rel_tmp="$rel_outdir/.sbom-rel-$$"
+    if ! build_runtime_doc "$rel_ver" "$bin_hash" >"$rel_tmp"; then
+        fatal normalize_failed "jq não conseguiu montar o documento do binário"
+    fi
+    mv -f -- "$rel_tmp" "$release_output" \
+        || fatal normalize_failed "não consegui gravar o arquivo final"
+    rel_tmp=""
+    exit 0
+fi
+
+# ===== Modo normal: escreve os dois arquivos no out-dir. =====
 
 # Passo 1: jq existe.
 command -v jq >/dev/null 2>&1 \
     || fatal jq_missing "jq não encontrado no PATH"
 
-# Passo 2: o cargo-cyclonedx 0.5.10, exatamente.
+# Passo 2: o documento do binário, num temporário dentro do out-dir; a versão
+# vem do cargo metadata --no-deps (sem conferir o Cargo.lock).
+mkdir -p -- "$out_dir"
+run_tmp="$out_dir/.sbom-run-$$"
+if ! run_ver=$(version_of "$manifest"); then
+    fatal cargo_metadata_failed "$run_ver"
+fi
+if ! build_runtime_doc "$run_ver" "" >"$run_tmp"; then
+    fatal normalize_failed "jq não conseguiu montar o documento do binário"
+fi
+
+# Passo 3: o cargo-cyclonedx 0.5.10, exatamente.
 ver_out=$("$CARGO_CYCLONEDX" cyclonedx --version 2>/dev/null) \
     || fatal cargo_cyclonedx_missing \
         "instale com: cargo install cargo-cyclonedx --version 0.5.10 --locked"
@@ -84,13 +212,7 @@ found_ver=$(printf '%s\n' "$ver_out" | head -n 1 | awk '{print $NF}')
 [ "$found_ver" = "0.5.10" ] \
     || fatal cargo_cyclonedx_version "esperado 0.5.10, encontrado $found_ver"
 
-# Caminho absoluto antes do cargo metadata: o passo 4 faz cd, e o workspace_root tem de ter a mesma forma.
-case $manifest in
-    /*) ;;
-    *) manifest="$PWD/$manifest" ;;
-esac
-
-# Passo 3: cargo metadata com --locked (o Cargo.lock não pode ser reescrito).
+# Passo 4: cargo metadata com --locked (o Cargo.lock não pode ser reescrito).
 meta_err=$(mktemp)
 if ! meta=$(cargo metadata --locked --offline --format-version 1 --all-features \
         --manifest-path "$manifest" 2>"$meta_err"); then
@@ -109,7 +231,7 @@ root_ver=$(jq -r --arg id "$root_id" '.packages[] | select(.id == $id) | .versio
 [ -n "$ws" ] && [ -n "$root_id" ] && [ -n "$root_name" ] && [ "$root_name" != "null" ] \
     || fatal cargo_metadata_failed "metadata incompleto"
 
-# Passo 4: a ferramenta, com o ambiente fixado, escreve <base>.json ao lado do
+# Passo 5: a ferramenta, com o ambiente fixado, escreve <base>.json ao lado do
 # Cargo.toml; o trap apaga.
 mdir=$(dirname -- "$manifest")
 base=".sbom-gen-$$"
@@ -124,13 +246,12 @@ if ! (cd "$mdir" && CARGO_NET_OFFLINE=true SOURCE_DATE_EPOCH=0 \
 fi
 [ -f "$side_json" ] || fatal cargo_cyclonedx_failed "arquivo $side_json não apareceu"
 
-# Passo 5: normalização (DM2.2-c), para um temporário dentro do out-dir.
+# Passo 6: normalização (DM2.2-c), para um temporário dentro do out-dir.
 #   1. toda ocorrência do resolve.root vira path+file://.#<name>@<version>
 #   2. qualquer outra ocorrência de file://<workspace_root> vira file://.
 #   3. serialNumber e metadata.timestamp apagados
 #   4. components por name+version, dependencies por ref, dependsOn em ordem,
 #      chaves em ordem (-S), uma quebra de linha no fim
-mkdir -p -- "$out_dir"
 out_tmp="$out_dir/.sbom-norm-$$"
 if ! jq -S --indent 2 \
     --arg root "$root_id" \
@@ -152,8 +273,11 @@ if grep -qF -- "$ws" "$out_tmp"; then
     fatal normalize_failed "workspace_root sobrou na normalização"
 fi
 
-# Só no fim o mv para o nome final: qualquer falha antes deixa o arquivo
-# anterior intacto, e o trap leva o temporário embora.
+# Passo 7: só no fim os dois mv, o do binário primeiro. Qualquer falha antes
+# deixa os dois arquivos anteriores intactos, e o trap leva os temporários.
+mv -f -- "$run_tmp" "$out_dir/sbom-runtime.cdx.json" \
+    || fatal normalize_failed "não consegui gravar o arquivo do binário"
+run_tmp=""
 mv -f -- "$out_tmp" "$out_dir/sbom-application.cdx.json" \
     || fatal normalize_failed "não consegui gravar o arquivo final"
 out_tmp=""

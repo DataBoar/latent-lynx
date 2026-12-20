@@ -457,7 +457,7 @@ d233() {
     local TARGET_FEATURES
     TARGET_FEATURES=$(awk '/env:/{f=1; next} f && /TARGET:/{print $2; exit}' "$WF")
     local CARGO_FEATURES
-    CARGO_FEATURES=$(awk '/name: cargo build/{found=1; next} found && /--features/{print $3; exit}' "$WF")
+    CARGO_FEATURES=$(awk '/name: cargo build/{found=1; next} found && /--features/{for (i = 1; i < NF; i++) if ($i == "--features") {print $(i + 1); exit}}' "$WF")
 
     [ "$RUNTIME_TARGET" = "$TARGET_FEATURES" ] || return 1
     [ "$RUNTIME_FEATURES" = "$CARGO_FEATURES" ] || return 1
