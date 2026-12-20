@@ -1,1 +1,2 @@
 *.pdf binary
+sbom/*.cdx.json text eol=lf
