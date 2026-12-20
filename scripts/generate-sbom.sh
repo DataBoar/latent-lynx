@@ -66,6 +66,12 @@ found_ver=$(printf '%s\n' "$ver_out" | head -n 1 | awk '{print $NF}')
 [ "$found_ver" = "0.5.10" ] \
     || fatal cargo_cyclonedx_version "esperado 0.5.10, encontrado $found_ver"
 
+# Caminho absoluto antes do cargo metadata: o passo 4 faz cd, e o workspace_root tem de ter a mesma forma.
+case $manifest in
+    /*) ;;
+    *) manifest="$PWD/$manifest" ;;
+esac
+
 # Passo 3: cargo metadata com --locked (o Cargo.lock não pode ser reescrito).
 meta_err=$(mktemp)
 if ! meta=$(cargo metadata --locked --offline --format-version 1 --all-features \
@@ -87,11 +93,6 @@ root_ver=$(jq -r --arg id "$root_id" '.packages[] | select(.id == $id) | .versio
 
 # Passo 4: a ferramenta, com o ambiente fixado, escreve <base>.json ao lado do
 # Cargo.toml; o trap apaga.
-# O passo 4 faz cd para a pasta do manifest: um caminho relativo deixaria de valer.
-case $manifest in
-    /*) ;;
-    *) manifest="$PWD/$manifest" ;;
-esac
 mdir=$(dirname -- "$manifest")
 base=".sbom-gen-$$"
 side_json="$mdir/$base.json"
