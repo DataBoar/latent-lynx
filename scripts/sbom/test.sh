@@ -96,7 +96,14 @@ d2217() {
     local T rc
     T=$(mktemp -d) || return 1
     fixture_copy crate-min "$T" || { rm -rf "$T"; return 1; }
-    ( cd "$T" && gen_ok "$T/o1" "--manifest-path crate-min/Cargo.toml" )
+    cp -r "$T/crate-min" "$T/real"
+    ln -s "$T/real" "$T/link"
+    gen_ok "$T/abs" "--manifest-path $T/crate-min/Cargo.toml" || { rm -rf "$T"; return 1; }
+    ( cd "$T" && gen_ok "$T/rel" "--manifest-path crate-min/Cargo.toml" ) || { rm -rf "$T"; return 1; }
+    ( cd "$T/link" && gen_ok "$T/lnk" "--manifest-path Cargo.toml" ) || { rm -rf "$T"; return 1; }
+    cmp -s "$T/abs/sbom-application.cdx.json" "$T/rel/sbom-application.cdx.json" \
+        && cmp -s "$T/abs/sbom-application.cdx.json" "$T/lnk/sbom-application.cdx.json" \
+        && ! grep -qF -- "$T" "$T/lnk/sbom-application.cdx.json"
     rc=$?
     rm -rf "$T"
     return $rc
