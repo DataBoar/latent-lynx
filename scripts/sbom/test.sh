@@ -394,6 +394,344 @@ EOF
     return 0
 }
 
+# D2.3-1: modo normal gera sbom-runtime.cdx.json idêntico em pastas temporárias,
+# mesmo com SOURCE_DATE_EPOCH e TZ diferentes.
+d231() {
+    local T rc
+    T=$(mktemp -d) || return 1
+    mkdir -p "$T/o1" "$T/o2" "$T/o3"
+    "$SBOM_GEN" --out-dir "$T/o1" >/dev/null 2>&1 || { rm -rf "$T"; return 1; }
+    [ -f "$T/o1/sbom-runtime.cdx.json" ] || { rm -rf "$T"; return 1; }
+    "$SBOM_GEN" --out-dir "$T/o2" >/dev/null 2>&1 || { rm -rf "$T"; return 1; }
+    ( SOURCE_DATE_EPOCH=123 TZ=America/Sao_Paulo "$SBOM_GEN" --out-dir "$T/o3" ) >/dev/null 2>&1 || { rm -rf "$T"; return 1; }
+    cmp -s "$T/o1/sbom-runtime.cdx.json" "$T/o2/sbom-runtime.cdx.json" \
+        && cmp -s "$T/o1/sbom-runtime.cdx.json" "$T/o3/sbom-runtime.cdx.json"
+    rc=$?
+    rm -rf "$T"
+    return $rc
+}
+
+# D2.3-2: sbom-runtime.cdx.json válido no schema 1.5, igual ao contrato, sem
+# hashes, components, serialNumber, timestamp, mock, safetensors ou caminho absoluto.
+d232() {
+    local T F VERSION
+    T=$(mktemp -d) || return 1
+    "$SBOM_GEN" --out-dir "$T" >/dev/null 2>&1 || { rm -rf "$T"; return 1; }
+    F="$T/sbom-runtime.cdx.json"
+    [ -f "$F" ] || { rm -rf "$T"; return 1; }
+    python3 "$VALIDATE" "$F" >/dev/null 2>&1 || { rm -rf "$T"; return 1; }
+    VERSION=$(grep -m1 '^version' "$REPO_ROOT/Cargo.toml" | sed 's/.*"\(.*\)".*/\1/')
+    [ "$(jq -r .bomFormat "$F")" = "CycloneDX" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r .specVersion "$F")" = "1.5" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r .version "$F")" = "1" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r .metadata.component.name "$F")" = "latent-lynx" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r .metadata.component.version "$F")" = "$VERSION" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r .metadata.component.type "$F")" = "application" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r '.metadata.component."bom-ref"' "$F")" = "latent-lynx@$VERSION" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r '.metadata.component.properties[0].name' "$F")" = "cdx:rustc:sbom:target:triple" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r '.metadata.component.properties[0].value' "$F")" = "x86_64-unknown-linux-gnu" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r '.metadata.component.properties[1].name' "$F")" = "latent-lynx:cargo:features" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r '.metadata.component.properties[1].value' "$F")" = "candle" ] || { rm -rf "$T"; return 1; }
+    jq -e '.metadata.component | has("hashes")' "$F" >/dev/null 2>&1 && { rm -rf "$T"; return 1; }
+    jq -e '.metadata.component | has("components")' "$F" >/dev/null 2>&1 && { rm -rf "$T"; return 1; }
+    jq -e '.metadata.component | has("licenses")' "$F" >/dev/null 2>&1 && { rm -rf "$T"; return 1; }
+    jq -e 'has("serialNumber")' "$F" >/dev/null 2>&1 && { rm -rf "$T"; return 1; }
+    jq -e '.metadata | has("timestamp")' "$F" >/dev/null 2>&1 && { rm -rf "$T"; return 1; }
+    for needle in mock safetensors /home/ /tmp/ /Users/; do
+        grep -qF "$needle" "$F" && { rm -rf "$T"; return 1; }
+    done
+    rm -rf "$T"
+    return 0
+}
+
+# D2.3-3: RUNTIME_TARGET e RUNTIME_FEATURES do generate-sbom.sh batem com o
+# env.TARGET e --features do release.yml; mudar um dos lados quebra o teste.
+d233() {
+    local GEN RUNTIME_TARGET RUNTIME_FEATURES
+    GEN="$REPO_ROOT/scripts/generate-sbom.sh"
+    RUNTIME_TARGET=$(grep -m1 '^RUNTIME_TARGET=' "$GEN" | cut -d '"' -f2)
+    RUNTIME_FEATURES=$(grep -m1 '^RUNTIME_FEATURES=' "$GEN" | cut -d '"' -f2)
+    [ -n "$RUNTIME_TARGET" ] && [ -n "$RUNTIME_FEATURES" ] || return 1
+
+    local WF="$REPO_ROOT/.github/workflows/release.yml"
+    local TARGET_FEATURES
+    TARGET_FEATURES=$(awk '/env:/{f=1; next} f && /TARGET:/{print $2; exit}' "$WF")
+    local CARGO_FEATURES
+    CARGO_FEATURES=$(awk '/name: cargo build/{found=1; next} found && /--features/{for (i = 1; i < NF; i++) if ($i == "--features") {print $(i + 1); exit}}' "$WF")
+
+    [ "$RUNTIME_TARGET" = "$TARGET_FEATURES" ] || return 1
+    [ "$RUNTIME_FEATURES" = "$CARGO_FEATURES" ] || return 1
+
+    # prova que pega a diferença: copiar para mktemp e mudar o target
+    local T
+    T=$(mktemp -d) || return 1
+    cp "$WF" "$T/release-modified.yml"
+    sed -i 's/x86_64-unknown-linux-gnu/aarch64-unknown-linux-gnu/' "$T/release-modified.yml"
+    TARGET_FEATURES=$(awk '/env:/{f=1; next} f && /TARGET:/{print $2; exit}' "$T/release-modified.yml")
+    [ "$RUNTIME_TARGET" != "$TARGET_FEATURES" ] || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+    return 0
+}
+
+# release_gen: roda o modo de release; $1 binary, $2 output; sai 0 só se exit 0 e o arquivo existir.
+release_gen() {
+    local bin="$1" out="$2"
+    "$SBOM_GEN" --release-binary "$bin" --output "$out" >/dev/null 2>&1 || return 1
+    [ -f "$out" ] || return 1
+}
+
+# D2.3-4 (T2.2): modo de release com binário de bytes conhecidos -> exit 0,
+# válido no schema, hashes com SHA-256 igual ao sha256sum do binário; sem
+# hashes, idêntico ao sbom-runtime.cdx.json do modo normal.
+d234() {
+    local T BIN OUT
+    T=$(mktemp -d) || return 1
+    BIN="$T/fake-binary"
+    printf 'BINARIO-FIXO-0123456789\n' > "$BIN"
+    chmod +x "$BIN"
+    OUT="$T/release-sbom.json"
+    release_gen "$BIN" "$OUT" || { rm -rf "$T"; return 1; }
+    python3 "$VALIDATE" "$OUT" >/dev/null 2>&1 || { rm -rf "$T"; return 1; }
+    [ "$(jq -r '.metadata.component.hashes | length' "$OUT")" = "1" ] || { rm -rf "$T"; return 1; }
+    [ "$(jq -r '.metadata.component.hashes[0].alg' "$OUT")" = "SHA-256" ] || { rm -rf "$T"; return 1; }
+    local HASH EXPECTED
+    HASH=$(jq -r '.metadata.component.hashes[0].content' "$OUT")
+    EXPECTED=$(sha256sum "$BIN" | cut -d ' ' -f1)
+    [ "$HASH" = "$EXPECTED" ] || { rm -rf "$T"; return 1; }
+    local T2 NORMAL
+    T2=$(mktemp -d) || { rm -rf "$T"; return 1; }
+    "$SBOM_GEN" --out-dir "$T2" >/dev/null 2>&1 || { rm -rf "$T" "$T2"; return 1; }
+    NORMAL="$T2/sbom-runtime.cdx.json"
+    jq 'del(.metadata.component.hashes)' "$OUT" | cmp -s - "$NORMAL" 2>/dev/null \
+        || { rm -rf "$T" "$T2"; return 1; }
+    rm -rf "$T" "$T2"
+    return 0
+}
+
+# D2.3-5: binário com um byte trocado -> outro content, igual ao sha256sum novo.
+d235() {
+    local T BIN1 BIN2 OUT1 OUT2
+    T=$(mktemp -d) || return 1
+    BIN1="$T/bin1"
+    BIN2="$T/bin2"
+    printf 'BINARIO-FIXO-0123456789\n' > "$BIN1"
+    chmod +x "$BIN1"
+    cp "$BIN1" "$BIN2"
+    printf 'X' >> "$BIN2"
+    chmod +x "$BIN2"
+    OUT1="$T/rel1.json"
+    OUT2="$T/rel2.json"
+    release_gen "$BIN1" "$OUT1" || { rm -rf "$T"; return 1; }
+    release_gen "$BIN2" "$OUT2" || { rm -rf "$T"; return 1; }
+    [ "$(jq -r '.metadata.component.hashes[0].content' "$OUT1")" != "$(jq -r '.metadata.component.hashes[0].content' "$OUT2")" ] || { rm -rf "$T"; return 1; }
+    local H1 H2 E1 E2
+    H1=$(jq -r '.metadata.component.hashes[0].content' "$OUT1")
+    E1=$(sha256sum "$BIN1" | cut -d ' ' -f1)
+    H2=$(jq -r '.metadata.component.hashes[0].content' "$OUT2")
+    E2=$(sha256sum "$BIN2" | cut -d ' ' -f1)
+    [ "$H1" = "$E1" ] && [ "$H2" = "$E2" ] || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+    return 0
+}
+
+# D2.3-6: CARGO_CYCLONEDX inexistente não atrapalha o modo de release; a pasta
+# --out-dir padrão continua intacta.
+d236() {
+    local T BIN OUT BEFORE_AFTER
+    T=$(mktemp -d) || return 1
+    BIN="$T/bin"
+    printf 'BINARIO-FIXO-0123456789\n' > "$BIN"
+    chmod +x "$BIN"
+    OUT="$T/release-sbom.json"
+    # snapshot do sbom/ default antes
+    BEFORE_AFTER=$(ls -1 "$REPO_ROOT/sbom" 2>/dev/null)
+    # confere sha256 de cada arquivo do sbom/ antes
+    local SUM_BEFORE SUM_AFTER
+    SUM_BEFORE=$(find "$REPO_ROOT/sbom" -type f -print0 2>/dev/null | xargs -0 sha256sum 2>/dev/null | sort)
+    CARGO_CYCLONEDX=/caminho/inexistente "$SBOM_GEN" --release-binary "$BIN" --output "$OUT" >/dev/null 2>&1 || { rm -rf "$T"; return 1; }
+    [ -f "$OUT" ] || { rm -rf "$T"; return 1; }
+    # confere se a pasta sbom/ default mudou
+    local AFTER
+    AFTER=$(ls -1 "$REPO_ROOT/sbom" 2>/dev/null)
+    [ "$BEFORE_AFTER" = "$AFTER" ] || { rm -rf "$T"; return 1; }
+    # confere sha256 de cada arquivo do sbom/ depois
+    SUM_AFTER=$(find "$REPO_ROOT/sbom" -type f -print0 2>/dev/null | xargs -0 sha256sum 2>/dev/null | sort)
+    [ "$SUM_BEFORE" = "$SUM_AFTER" ] || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+    return 0
+}
+
+# D2.3-7: cada caso de falha do contrato sai 1 com o código certo e não cria nada.
+d237() {
+    local T BIN OUT
+    T=$(mktemp -d) || return 1
+    BIN="$T/nao-existe"
+    OUT="$T/out1.json"
+    # binário inexistente
+    local OUTCAP
+    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" --output "$OUT" 2>&1)
+    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
+    echo "$OUTCAP" | grep -q "binary_missing" || { rm -rf "$T"; return 1; }
+    [ ! -f "$OUT" ] || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+
+    T=$(mktemp -d) || return 1
+    # arquivo sem permissão de execução
+    BIN="$T/bin-sem-perm"
+    OUT="$T/out2.json"
+    printf 'conteudo' > "$BIN"
+    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" --output "$OUT" 2>&1)
+    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
+    echo "$OUTCAP" | grep -q "binary_missing" || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+
+    T=$(mktemp -d) || return 1
+    # output já existe
+    BIN="$T/bin"
+    OUT="$T/existente.json"
+    printf 'BINARIO-FIXO\n' > "$BIN"
+    chmod +x "$BIN"
+    echo "PREEXISTENTE" > "$OUT"
+    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" --output "$OUT" 2>&1)
+    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
+    echo "$OUTCAP" | grep -q "output_exists" || { rm -rf "$T"; return 1; }
+    [ "$(cat "$OUT")" = "PREEXISTENTE" ] || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+
+    T=$(mktemp -d) || return 1
+    # pasta do output inexistente
+    BIN="$T/bin"
+    OUT="$T/pasta-nao-existe/out.json"
+    printf 'BINARIO-FIXO\n' > "$BIN"
+    chmod +x "$BIN"
+    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" --output "$OUT" 2>&1)
+    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
+    echo "$OUTCAP" | grep -q "output_dir_missing" || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+
+    T=$(mktemp -d) || return 1
+    # só --release-binary, sem --output
+    BIN="$T/bin"
+    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" 2>&1)
+    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
+    echo "$OUTCAP" | grep -q "bad_args" || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+
+    T=$(mktemp -d) || return 1
+    # só --output, sem --release-binary
+    OUTCAP=$("$SBOM_GEN" --output "$T/out.json" 2>&1)
+    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
+    echo "$OUTCAP" | grep -q "bad_args" || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+
+    T=$(mktemp -d) || return 1
+    # --release-binary junto com --out-dir
+    BIN="$T/bin"
+    printf 'BINARIO-FIXO\n' > "$BIN"
+    chmod +x "$BIN"
+    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" --output "$T/out.json" --out-dir "$T/o" 2>&1)
+    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
+    echo "$OUTCAP" | grep -q "bad_args" || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+    return 0
+}
+
+# D2.3-8: --out-dir com os dois arquivos de conteúdo conhecido e
+# CARGO_CYCLONEDX inexistente -> exit 1, os dois arquivos continuam idênticos,
+# nenhum temporário no out-dir.
+d238() {
+    local T KNOWN
+    T=$(mktemp -d) || return 1
+    mkdir -p "$T/o"
+    KNOWN="conteudo-1"
+    echo "$KNOWN" > "$T/o/sbom-application.cdx.json"
+    echo "$KNOWN" > "$T/o/sbom-runtime.cdx.json"
+    CARGO_CYCLONEDX=/caminho/inexistente "$SBOM_GEN" --out-dir "$T/o" >/dev/null 2>&1
+    local rc=$?
+    [ $rc -eq 1 ] || { rm -rf "$T"; return 1; }
+    [ "$(cat "$T/o/sbom-application.cdx.json")" = "$KNOWN" ] || { rm -rf "$T"; return 1; }
+    [ "$(cat "$T/o/sbom-runtime.cdx.json")" = "$KNOWN" ] || { rm -rf "$T"; return 1; }
+    # out-dir com exatamente os dois arquivos de antes, sem temporário
+    [ -n "$(find "$T/o" -name 'sbom-application.cdx.json' -type f)" ] || { rm -rf "$T"; return 1; }
+    [ -n "$(find "$T/o" -name 'sbom-runtime.cdx.json' -type f)" ] || { rm -rf "$T"; return 1; }
+    # nenhum temporário escondido em out-dir
+    [ -z "$(find "$T/o" -name '.*' -type f)" ] || { rm -rf "$T"; return 1; }
+    # nenhum temporário em REPO_ROOT
+    [ -z "$(find "$REPO_ROOT" -maxdepth 1 -name '.sbom-gen-*' -o -name '.sbom-norm-*')" ] || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+    return 0
+}
+
+# D2.3-9: crate-min copiado, out-dir com os dois arquivos, os dois CARGO_CYCLONEDX
+# falsos da M2.2 -> exit 1 com cargo_cyclonedx_failed / normalize_failed,
+# ambos os arquivos idênticos, out-dir com os mesmos arquivos de antes,
+# pasta do manifest também intacta.
+d239_one() {
+    local T="$1" FAKE="$2" EXPECT="$3"
+    local KNOWN_OUT
+    KNOWN_OUT="conteudo-conhecido-$EXPECT"
+    mkdir -p "$T/o"
+    echo "$KNOWN_OUT" > "$T/o/sbom-application.cdx.json"
+    echo "$KNOWN_OUT" > "$T/o/sbom-runtime.cdx.json"
+    mkdir -p "$T/manifest"
+    cp -r "$FIXTURES/crate-min" "$T/manifest/crate-min"
+    local OUT
+    OUT=$(CARGO_CYCLONEDX="$FAKE" "$SBOM_GEN" \
+        --manifest-path "$T/manifest/crate-min/Cargo.toml" --out-dir "$T/o" 2>&1)
+    local rc=$?
+    [ $rc -eq 1 ] || { rm -rf "$T"; return 1; }
+    echo "$OUT" | grep -q "$EXPECT" || { rm -rf "$T"; return 1; }
+    # os dois arquivos continuam idênticos
+    [ "$(cat "$T/o/sbom-application.cdx.json")" = "$KNOWN_OUT" ] || { rm -rf "$T"; return 1; }
+    [ "$(cat "$T/o/sbom-runtime.cdx.json")" = "$KNOWN_OUT" ] || { rm -rf "$T"; return 1; }
+    # out-dir com os mesmos arquivos de antes (os dois, sem temporário)
+    [ -n "$(find "$T/o" -name 'sbom-application.cdx.json' -type f)" ] || { rm -rf "$T"; return 1; }
+    [ -n "$(find "$T/o" -name 'sbom-runtime.cdx.json' -type f)" ] || { rm -rf "$T"; return 1; }
+    # nenhum temporário em out-dir
+    [ -z "$(find "$T/o" -name '.*' -type f)" ] || { rm -rf "$T"; return 1; }
+    # nenhum .json temporário na pasta do manifest
+    [ -z "$(find "$T/manifest/crate-min" -name '*.json' 2>/dev/null)" ] || { rm -rf "$T"; return 1; }
+    rm -rf "$T"
+    return 0
+}
+
+d239() {
+    local T FAKE1 FAKE2
+    T=$(mktemp -d) || return 1
+    cat > "$T/fail-fake" <<'EOF'
+#!/bin/sh
+if [ "$1" = "cyclonedx" ] && [ "$2" = "--version" ]; then
+    echo "cargo-cyclonedx 0.5.10"
+    exit 0
+fi
+exit 1
+EOF
+    chmod +x "$T/fail-fake"
+    FAKE1="$T/fail-fake"
+    d239_one "$T" "$FAKE1" "cargo_cyclonedx_failed" || return 1
+
+    T=$(mktemp -d) || return 1
+    cat > "$T/bad-json-fake" <<'EOF'
+#!/bin/sh
+if [ "$1" = "cyclonedx" ] && [ "$2" = "--version" ]; then
+    echo "cargo-cyclonedx 0.5.10"
+    exit 0
+fi
+prev=""
+for arg in "$@"; do
+    if [ "$prev" = "--manifest-path" ]; then MANIFEST="$arg"; fi
+    if [ "$prev" = "--override-filename" ]; then OUTNAME="$arg"; fi
+    prev="$arg"
+done
+DIR=$(dirname "$MANIFEST")
+printf '{não é json' > "$DIR/$OUTNAME.json"
+exit 0
+EOF
+    chmod +x "$T/bad-json-fake"
+    FAKE2="$T/bad-json-fake"
+    d239_one "$T" "$FAKE2" "normalize_failed"
+}
+
 run_test() {
     local name="$1"
     shift
@@ -549,6 +887,15 @@ run_test "D2.2-12: falha preserva o out-dir e não deixa temporário" d2212
 run_test "D2.2-13: etapa sbom scripts no check-all com _need" d2213
 run_test "D2.2-15: ferramenta falha depois da pré-checagem" d2215
 run_test "D2.2-16: normalização falha com arquivo lateral já escrito" d2216
+run_test "D2.3-1: T2.2 — sbom-runtime.cdx.json determinístico" d231
+run_test "D2.3-2: sbom-runtime.cdx.json válido no schema, igual ao contrato" d232
+run_test "D2.3-3: RUNTIME_TARGET e RUNTIME_FEATURES batem com o release.yml" d233
+run_test "D2.3-4: T2.2 — modo de release com binário de bytes conhecidos" d234
+run_test "D2.3-5: binário alterado -> outro content, igual ao sha256sum novo" d235
+run_test "D2.3-6: modo de release funciona com CARGO_CYCLONEDX inexistente" d236
+run_test "D2.3-7: cada caso de falha do contrato sai 1 com o código certo" d237
+run_test "D2.3-8: out-dir com os dois arquivos, CARGO_CYCLONEDX inexistente" d238
+run_test "D2.3-9: binário pronto, dependências falham depois da ferramenta" d239
 
 echo
 echo "=== Resultado: $PASS passaram, $FAIL falharam ==="

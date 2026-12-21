@@ -93,3 +93,7 @@ O binário é gerado no `ubuntu-24.04` (glibc 2.39) e pode não rodar em distros
 | `scripts/release/test.sh` | Testes unitários dos scripts acima (roda no `check-all.sh`) |
 
 Rodam só com `bash`, `coreutils`, `tar`, `jq` e `cargo` (nada instalado no runner além da toolchain).
+
+## SBOM
+
+Os SBOMs do projeto e o que cada um descrevem estão em `docs/ops/SBOM.md`.
