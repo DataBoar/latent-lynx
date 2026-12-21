@@ -1,0 +1,23 @@
+{
+  "bomFormat": "CycloneDX",
+  "metadata": {
+    "component": {
+      "bom-ref": "latent-lynx@0.1.0",
+      "name": "latent-lynx",
+      "properties": [
+        {
+          "name": "cdx:rustc:sbom:target:triple",
+          "value": "x86_64-unknown-linux-gnu"
+        },
+        {
+          "name": "latent-lynx:cargo:features",
+          "value": "candle"
+        }
+      ],
+      "type": "application",
+      "version": "0.1.0"
+    }
+  },
+  "specVersion": "1.5",
+  "version": 1
+}
