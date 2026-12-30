@@ -160,7 +160,7 @@ fn answer_query(
     text: &str,
     top_k: usize,
 ) -> Result<QueryResponse, String> {
-    let vector = embedder.embed(text)?;
+    let vector = embedder.embed_query(text)?;
     Ok(build_query_response(store::query(conn, &vector, top_k)?))
 }
 
