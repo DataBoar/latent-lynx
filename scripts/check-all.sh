@@ -54,12 +54,16 @@ if [ "$SEC_ONLY" -eq 0 ]; then
     AUSENTES+=("LYNX_MODEL_DIR")
   fi
   _run "release scripts" bash scripts/release/test.sh
+  # Cada ferramenta e conferida sempre, para o aviso listar todas as que faltam.
+  sbom_gera=1; sbom_testa=1
+  _need jq || sbom_gera=0
+  _need cargo-cyclonedx || sbom_gera=0
   if ! python3 -c 'import jsonschema' >/dev/null 2>&1; then
     printf '\033[33m    sbom scripts: python3-jsonschema ausente — nao verificado (isto NAO e aprovacao)\033[0m\n' >&2
-    AUSENTES+=("python3-jsonschema")
-  elif _need cargo-cyclonedx; then
-    _run "sbom scripts" bash scripts/sbom/test.sh
+    AUSENTES+=("python3-jsonschema"); sbom_testa=0
   fi
+  [ "$sbom_gera" -eq 1 ] && _run "sbom atualizado" bash scripts/check-sbom.sh
+  [ "$sbom_gera" -eq 1 ] && [ "$sbom_testa" -eq 1 ] && _run "sbom scripts" bash scripts/sbom/test.sh
   _need cargo-audit && _run "cargo audit" cargo audit
   if [ -f deny.toml ]; then
     _need cargo-deny && _run "cargo deny" cargo deny check advisories bans licenses sources
