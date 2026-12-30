@@ -24,6 +24,8 @@ Regras do registro (ADR-0002):
 | [ADR-0008](adr/ADR-0008-model-registry-and-index-model-guard.md) | Registro fechado de modelos, id e hash do modelo no manifesto e nenhuma mistura de modelos no store | 2026-12-08 | Proposed | arquiteto-senior; falta a ratificação do operador |
 | [ADR-0009](adr/ADR-0009-application-sbom-generation-parameters.md) | SBOM das dependências: gerador fixado, escopo do `Cargo.lock` inteiro e normalização | 2026-12-18 | Accepted em 2026-12-18, com emenda de 2026-12-19 | operador, no chat |
 | [ADR-0010](adr/ADR-0010-runtime-sbom-and-release-digest.md) | SBOM do binário: identidade do executável, versionado sem digest, cópia de release com digest | 2026-12-18 | Accepted em 2026-12-18 | operador, no chat (inclusive a leitura do T2.2) |
+| [ADR-0011](adr/ADR-0011-atomic-index-run-and-non-writing-query.md) | Indexação atômica e consulta que não escreve | 2026-12-30 | Proposed | Jcode (agente); falta a ratificação do operador |
+| [ADR-0012](adr/ADR-0012-path-is-an-opaque-identifier.md) | `path`/`id` é identificador opaco, com limite de tamanho e sem caractere de controle | 2026-12-30 | Proposed | Jcode (agente); falta a ratificação do operador |
 
 ## Resumos
 
@@ -150,3 +152,15 @@ Regras do registro (ADR-0002):
   - o T2.2 fica com a cópia de release, e o item 3 do ADR-0003 continua valendo para o arquivo versionado;
   - publicar a cópia de release e ligá-la à procedência é da M2.4, que muda a regra da M1.2 de que a Release não tem outro arquivo;
   - outro target publicado exige um SBOM do binário por target e a revisão deste ADR.
+
+### ADR-0011: Indexação atômica e consulta que não escreve
+- **Data:** 2026-12-30 · **Status:** Proposed · **Quem decidiu:** Jcode (agente), a pedido do operador; falta a ratificação.
+- **Contexto:** uma indexação interrompida deixava o índice pela metade ou inutilizado, um erro de leitura passava por fim de arquivo e a consulta criava um banco vazio.
+- **Decisão:** uma transação por execução, com um savepoint por registro; erro de leitura é fatal; o fingerprint cobre o índice inteiro; a consulta abre o banco sem criá-lo; manifesto de esquema mais novo é recusado.
+- **Consequências:** uma execução interrompida perde o próprio progresso, e o índice anterior fica intacto; duas indexações no mesmo `--db` não se misturam; a RAM cresce com o que a execução grava. O contrato 1.0.0 não muda.
+
+### ADR-0012: `path`/`id` é identificador opaco
+- **Data:** 2026-12-30 · **Status:** Proposed · **Quem decidiu:** Jcode (agente), a pedido do operador; falta a ratificação.
+- **Contexto:** a issue #83 pede validar o `path`, que volta ao consumidor como veio. Recusar `..`, caminho absoluto ou `:` quebraria consumidores reais.
+- **Decisão:** no máximo 4096 bytes e nenhum caractere de controle; o resto é aceito e devolvido igual. Quem abre arquivo a partir do `path` confere antes.
+- **Consequências:** o risco de path traversal continua do lado do consumidor, agora documentado.

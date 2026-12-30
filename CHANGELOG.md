@@ -7,6 +7,21 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- **`--query` with e5 used the wrong prefix.** The CLI embedded the query as `passage: `. It now uses `query: `, as documented and as measured by the retrieval suite. L6 and L12 have no prefix and do not change. Existing indexes stay valid.
+- **Interrupted index run:** it no longer leaves a half-written index. The whole run is one transaction (ADR-0011, proposed).
+- **Read error in the middle of the input:** it is now fatal (`read input: …`, exit 1, nothing stored). Before, the truncated index was reported as complete.
+- **`source_fingerprint`** covers the whole index, not only the records of the last run.
+- **`--query` on a missing `--db`** no longer creates the file. Message and exit code do not change.
+- **`generate-sbom.sh --release-binary`** fails when the binary cannot be hashed. Before, it wrote an SBOM without the digest and exited 0.
+
+### Security
+
+- `path`/`id` longer than 4096 bytes or with control characters is skipped with a message (ADR-0012, proposed). Absolute paths and `..` stay valid: the field is an opaque identifier.
+- `tokenizer.json` is loaded from the same bytes whose SHA-256 was checked.
+- An index written by a newer schema is refused (`index_schema_unsupported`).
+
 ### Added
 
 - **Model registry** (`KNOWN_MODELS`): three bundles pinned by `model.safetensors` SHA-256 — `candle-minilm-l6-v2`, `candle-paraphrase-multilingual-minilm-l12-v2`, `candle-multilingual-e5-small`. Tokenizer and config hashes also pinned.
