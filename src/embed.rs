@@ -233,8 +233,8 @@ mod candle_embed {
             let config: Config = serde_json::from_str(&config_str)
                 .map_err(|e| format!("parse {}: {e}", config_path.display()))?;
 
-            // Load tokenizer with truncation
-            let mut tokenizer = Tokenizer::from_file(tokenizer_path.to_string_lossy().as_ref())
+            // Load tokenizer from the verified bytes (no second read from disk), with truncation
+            let mut tokenizer = Tokenizer::from_bytes(&tokenizer_bytes)
                 .map_err(|e| format!("load tokenizer.json: {e}"))?;
             tokenizer
                 .with_truncation(Some(tokenizers::TruncationParams {
@@ -302,6 +302,46 @@ mod candle_embed {
             }
             Ok(out)
         }
+
+        fn encode(&self, text: String) -> Result<Vec<f32>, String> {
+            let encoding = self
+                .tokenizer
+                .encode(text, true)
+                .map_err(|e| format!("tokenize: {e}"))?;
+            let ids: Vec<u32> = encoding.get_ids().to_vec();
+            let type_ids: Vec<u32> = encoding.get_type_ids().to_vec();
+            let mask: Vec<u32> = encoding.get_attention_mask().to_vec();
+            if ids.is_empty() {
+                return Err("tokenize: empty input".into());
+            }
+            if mask.len() != ids.len() {
+                return Err(format!(
+                    "tokenize: attention_mask len {} != ids len {}",
+                    mask.len(),
+                    ids.len()
+                ));
+            }
+
+            let input_ids = Tensor::new(ids.as_slice(), &self.device)
+                .map_err(|e| format!("input_ids tensor: {e}"))?
+                .unsqueeze(0)
+                .map_err(|e| format!("input_ids batch: {e}"))?;
+            let token_type_ids = Tensor::new(type_ids.as_slice(), &self.device)
+                .map_err(|e| format!("token_type_ids tensor: {e}"))?
+                .unsqueeze(0)
+                .map_err(|e| format!("token_type_ids batch: {e}"))?;
+            let attention_mask = Tensor::new(mask.as_slice(), &self.device)
+                .map_err(|e| format!("attention_mask tensor: {e}"))?
+                .unsqueeze(0)
+                .map_err(|e| format!("attention_mask batch: {e}"))?;
+
+            let hidden = self
+                .model
+                .forward(&input_ids, &token_type_ids, Some(&attention_mask))
+                .map_err(|e| format!("bert forward: {e}"))?;
+
+            Self::mean_pool_l2_normalize(&hidden, &attention_mask)
+        }
     }
 
     impl Embedder for CandleEmbedder {
@@ -314,85 +354,11 @@ mod candle_embed {
         }
 
         fn embed(&self, text: &str) -> Result<Vec<f32>, String> {
-            let text = prefixed(self.known.passage_prefix, text);
-            let encoding = self
-                .tokenizer
-                .encode(text, true)
-                .map_err(|e| format!("tokenize: {e}"))?;
-            let ids: Vec<u32> = encoding.get_ids().to_vec();
-            let type_ids: Vec<u32> = encoding.get_type_ids().to_vec();
-            let mask: Vec<u32> = encoding.get_attention_mask().to_vec();
-            if ids.is_empty() {
-                return Err("tokenize: empty input".into());
-            }
-            if mask.len() != ids.len() {
-                return Err(format!(
-                    "tokenize: attention_mask len {} != ids len {}",
-                    mask.len(),
-                    ids.len()
-                ));
-            }
-
-            let input_ids = Tensor::new(ids.as_slice(), &self.device)
-                .map_err(|e| format!("input_ids tensor: {e}"))?
-                .unsqueeze(0)
-                .map_err(|e| format!("input_ids batch: {e}"))?;
-            let token_type_ids = Tensor::new(type_ids.as_slice(), &self.device)
-                .map_err(|e| format!("token_type_ids tensor: {e}"))?
-                .unsqueeze(0)
-                .map_err(|e| format!("token_type_ids batch: {e}"))?;
-            let attention_mask = Tensor::new(mask.as_slice(), &self.device)
-                .map_err(|e| format!("attention_mask tensor: {e}"))?
-                .unsqueeze(0)
-                .map_err(|e| format!("attention_mask batch: {e}"))?;
-
-            let hidden = self
-                .model
-                .forward(&input_ids, &token_type_ids, Some(&attention_mask))
-                .map_err(|e| format!("bert forward: {e}"))?;
-
-            Self::mean_pool_l2_normalize(&hidden, &attention_mask)
+            self.encode(prefixed(self.known.passage_prefix, text))
         }
 
         fn embed_query(&self, text: &str) -> Result<Vec<f32>, String> {
-            let text = prefixed(self.known.query_prefix, text);
-            let encoding = self
-                .tokenizer
-                .encode(text, true)
-                .map_err(|e| format!("tokenize: {e}"))?;
-            let ids: Vec<u32> = encoding.get_ids().to_vec();
-            let type_ids: Vec<u32> = encoding.get_type_ids().to_vec();
-            let mask: Vec<u32> = encoding.get_attention_mask().to_vec();
-            if ids.is_empty() {
-                return Err("tokenize: empty input".into());
-            }
-            if mask.len() != ids.len() {
-                return Err(format!(
-                    "tokenize: attention_mask len {} != ids len {}",
-                    mask.len(),
-                    ids.len()
-                ));
-            }
-
-            let input_ids = Tensor::new(ids.as_slice(), &self.device)
-                .map_err(|e| format!("input_ids tensor: {e}"))?
-                .unsqueeze(0)
-                .map_err(|e| format!("input_ids batch: {e}"))?;
-            let token_type_ids = Tensor::new(type_ids.as_slice(), &self.device)
-                .map_err(|e| format!("token_type_ids tensor: {e}"))?
-                .unsqueeze(0)
-                .map_err(|e| format!("token_type_ids batch: {e}"))?;
-            let attention_mask = Tensor::new(mask.as_slice(), &self.device)
-                .map_err(|e| format!("attention_mask tensor: {e}"))?
-                .unsqueeze(0)
-                .map_err(|e| format!("attention_mask batch: {e}"))?;
-
-            let hidden = self
-                .model
-                .forward(&input_ids, &token_type_ids, Some(&attention_mask))
-                .map_err(|e| format!("bert forward: {e}"))?;
-
-            Self::mean_pool_l2_normalize(&hidden, &attention_mask)
+            self.encode(prefixed(self.known.query_prefix, text))
         }
     }
 }
