@@ -142,9 +142,7 @@ fn run_query(cli: &Cli) -> Result<(), String> {
         embedder.weights_sha256(),
         cli.allow_stale_index,
     )?;
-    let vector = embedder.embed(text)?;
-    let hits = store::query(&conn, &vector, cli.top_k)?;
-    let response = build_query_response(hits);
+    let response = answer_query(&conn, embedder.as_ref(), text, cli.top_k)?;
 
     let stdout = io::stdout();
     serde_json::to_writer(stdout.lock(), &response)
@@ -154,6 +152,16 @@ fn run_query(cli: &Cli) -> Result<(), String> {
         .write_all(b"\n")
         .map_err(|e| format!("write newline: {e}"))?;
     Ok(())
+}
+
+fn answer_query(
+    conn: &rusqlite::Connection,
+    embedder: &dyn Embedder,
+    text: &str,
+    top_k: usize,
+) -> Result<QueryResponse, String> {
+    let vector = embedder.embed(text)?;
+    Ok(build_query_response(store::query(conn, &vector, top_k)?))
 }
 
 struct IndexSession {
@@ -296,6 +304,48 @@ mod query_output_tests {
         assert_eq!(hit["distance"], 0.25);
         assert_eq!(hit["score"], distance_to_score(0.25));
         assert_eq!(hit["locator"]["path"], "a.txt");
+    }
+}
+
+#[cfg(test)]
+mod query_role_tests {
+    use super::*;
+    use latent_lynx::embed::{mock_vector, prefixed};
+
+    /// Fake embedder with one prefix per role, like e5. `MockEmbedder` returns the same
+    /// vector for both roles, so it cannot tell `embed` from `embed_query`.
+    struct RoleEmbedder;
+
+    impl Embedder for RoleEmbedder {
+        fn name(&self) -> &'static str {
+            "role-test"
+        }
+        fn embed(&self, text: &str) -> Result<Vec<f32>, String> {
+            Ok(mock_vector(&prefixed("passage: ", text)))
+        }
+        fn embed_query(&self, text: &str) -> Result<Vec<f32>, String> {
+            Ok(mock_vector(&prefixed("query: ", text)))
+        }
+    }
+
+    #[test]
+    fn query_mode_embeds_text_with_the_query_role() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let conn = store::open(&dir.path().join("lynx.db")).expect("open");
+        for (path, stored_as) in [("as-query", "query: x"), ("as-passage", "passage: x")] {
+            let doc = DocumentUpsert {
+                path: path.into(),
+                excerpt: "x".into(),
+                excerpt_hash: excerpt_hash("x"),
+                source_hash: None,
+                chunk_index: 0,
+                parent_id: None,
+            };
+            store::upsert(&conn, &doc, &mock_vector(stored_as)).expect("upsert");
+        }
+        let response = answer_query(&conn, &RoleEmbedder, "x", 1).expect("query");
+        assert_eq!(response.hits[0].id, "as-query");
+        assert_eq!(response.hits[0].distance, 0.0);
     }
 }
 
