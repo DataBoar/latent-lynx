@@ -13,6 +13,9 @@ pub const EMBEDDING_DIM: usize = 384;
 /// Per-record JSONL cap (CWE-400). Default 8 MiB; override via `--max-record-bytes`.
 pub const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 
+/// Cap for `path`/`id`, in bytes (issue #83). Linux `PATH_MAX`.
+pub const MAX_PATH_BYTES: usize = 4096;
+
 /// Record accepted for embedding + store.
 #[derive(Debug, Clone)]
 pub struct AcceptedRecord {
@@ -78,17 +81,37 @@ fn evaluate_agnostic(line: AgnosticLine) -> LineOutcome {
     })
 }
 
+/// `path` is an opaque identifier (ADR-0012): `..`, absolute paths and prefixes such as `kp:`
+/// are valid. Control characters are not: they forge lines in the terminal, in the log and in
+/// the tab-separated fingerprint.
+fn check_path(outcome: LineOutcome) -> LineOutcome {
+    let LineOutcome::Accepted(rec) = &outcome else {
+        return outcome;
+    };
+    if rec.path.len() > MAX_PATH_BYTES {
+        return LineOutcome::Skipped {
+            reason: "path/id too long",
+        };
+    }
+    if rec.path.chars().any(char::is_control) {
+        return LineOutcome::Skipped {
+            reason: "control character in path/id",
+        };
+    }
+    outcome
+}
+
 fn evaluate_json_line(trimmed: &str) -> Result<LineOutcome, String> {
     let value: serde_json::Value =
         serde_json::from_str(trimmed).map_err(|e| format!("malformed json: {e}"))?;
     if looks_like_quati(&value) {
         let parsed: QuatiFileLine =
             serde_json::from_value(value).map_err(|e| format!("malformed json: {e}"))?;
-        return Ok(evaluate_line(parsed));
+        return Ok(check_path(evaluate_line(parsed)));
     }
     let parsed: AgnosticLine =
         serde_json::from_value(value).map_err(|e| format!("malformed json: {e}"))?;
-    Ok(evaluate_agnostic(parsed))
+    Ok(check_path(evaluate_agnostic(parsed)))
 }
 
 /// JSONL with default [`MAX_RECORD_BYTES`].
@@ -256,6 +279,49 @@ mod tests {
         let recs: Vec<_> = iter_jsonl(input.as_bytes(), std::io::sink()).collect();
         assert_eq!(recs.len(), 1);
         assert_eq!(recs[0].path, "doc-1");
+    }
+
+    fn accepted_paths(path: &str) -> (Vec<String>, String) {
+        let lines = [
+            serde_json::json!({"path": path, "excerpt": "x"}),
+            serde_json::json!({"id": path, "excerpt": "x"}),
+            serde_json::json!({"type": "file", "relPath": path, "excerpt": "x", "excerptStatus": "EXCERPT_OK"}),
+        ];
+        let input = lines.map(|l| format!("{l}\n")).concat();
+        let mut err = Vec::new();
+        let paths = iter_jsonl(input.as_bytes(), &mut err)
+            .map(|r| r.path)
+            .collect();
+        (paths, String::from_utf8(err).expect("utf8"))
+    }
+
+    #[test]
+    fn path_with_control_character_is_skipped() {
+        for path in ["a\nb", "a\tb", "a\0b", "a\u{1b}[2Jb", "a\u{9b}b"] {
+            let (paths, err) = accepted_paths(path);
+            assert!(paths.is_empty(), "accepted {path:?}");
+            assert_eq!(err.matches("control character in path/id").count(), 3);
+        }
+    }
+
+    #[test]
+    fn path_length_is_capped() {
+        assert_eq!(accepted_paths(&"p".repeat(MAX_PATH_BYTES)).0.len(), 3);
+        let (paths, err) = accepted_paths(&"p".repeat(MAX_PATH_BYTES + 1));
+        assert!(paths.is_empty());
+        assert_eq!(err.matches("path/id too long").count(), 3);
+    }
+
+    #[test]
+    fn path_is_an_opaque_identifier() {
+        for path in [
+            "/abs/incident.md",
+            "../x",
+            "C:\\a b\\ação.txt",
+            "kp:9f86:src/main.rs",
+        ] {
+            assert_eq!(accepted_paths(path).0, [path; 3]);
+        }
     }
 
     #[test]
