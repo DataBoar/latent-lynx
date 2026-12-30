@@ -1,12 +1,14 @@
 //! Store local: rusqlite + sqlite-vec (sem servidor).
 
 use crate::input::EMBEDDING_DIM;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OpenFlags};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
 pub const CHUNK_STRATEGY_WHOLE_EXCERPT_V1: &str = "whole-excerpt-v1";
 pub const MANIFEST_SCHEMA_VERSION: i32 = 1;
+
+const MISSING_MANIFEST: &str = "missing_index_manifest";
 
 /// Metadata stored with each embedded document row.
 #[derive(Debug, Clone)]
@@ -53,8 +55,7 @@ pub fn finalize_source_fingerprint(lines: &[String]) -> String {
     hex::encode(Sha256::digest(body.as_bytes()))
 }
 
-/// Abre (ou cria) o DB e garante schema + extensão sqlite-vec.
-pub fn open(path: &Path) -> Result<Connection, String> {
+fn register_sqlite_vec() {
     // Load sqlite-vec before opening connections that need vec0. The `unsafe` here is
     // necessary, not incidental (issue #6): registering a SQLite extension callback is
     // inherently an FFI function-pointer cast, there is no safe alternative API. See
@@ -72,10 +73,32 @@ pub fn open(path: &Path) -> Result<Connection, String> {
             sqlite_vec::sqlite3_vec_init as *const ()
         )));
     }
+}
 
+/// Abre (ou cria) o DB e garante schema + extensão sqlite-vec.
+pub fn open(path: &Path) -> Result<Connection, String> {
+    register_sqlite_vec();
     let conn = Connection::open(path).map_err(|e| format!("open db: {e}"))?;
     init_schema(&conn)?;
     Ok(conn)
+}
+
+/// Opens an index for `--query`: never creates the file nor changes the schema (ADR-0011).
+///
+/// Read-write without `CREATE`, not read-only: a read-only connection cannot roll back the
+/// journal a killed index run leaves behind. SQLite falls back to read-only by itself when
+/// the file is write-protected.
+pub fn open_existing(path: &Path) -> Result<Connection, String> {
+    register_sqlite_vec();
+    let flags = OpenFlags::default().difference(OpenFlags::SQLITE_OPEN_CREATE);
+    Connection::open_with_flags(path, flags).map_err(|e| {
+        let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
+        if !path.exists() && parent.is_none_or(Path::is_dir) {
+            MISSING_MANIFEST.to_string()
+        } else {
+            format!("open db: {e}")
+        }
+    })
 }
 
 fn table_has_column(conn: &Connection, table: &str, column: &str) -> Result<bool, String> {
@@ -161,7 +184,8 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
     Ok(())
 }
 
-/// Upsert path + excerpt metadata + vector.
+/// Upsert path + excerpt metadata + vector. All or nothing for this record: on failure the
+/// savepoint undoes the partial write and the surrounding transaction, if any, goes on.
 pub fn upsert(conn: &Connection, doc: &DocumentUpsert, embedding: &[f32]) -> Result<(), String> {
     if embedding.len() != EMBEDDING_DIM {
         return Err(format!(
@@ -170,6 +194,21 @@ pub fn upsert(conn: &Connection, doc: &DocumentUpsert, embedding: &[f32]) -> Res
         ));
     }
 
+    conn.execute_batch("SAVEPOINT lynx_upsert")
+        .map_err(|e| format!("begin upsert: {e}"))?;
+    let written = upsert_rows(conn, doc, embedding);
+    let end = if written.is_ok() {
+        "RELEASE lynx_upsert"
+    } else {
+        "ROLLBACK TO lynx_upsert; RELEASE lynx_upsert"
+    };
+    let ended = conn
+        .execute_batch(end)
+        .map_err(|e| format!("end upsert: {e}"));
+    written.and(ended)
+}
+
+fn upsert_rows(conn: &Connection, doc: &DocumentUpsert, embedding: &[f32]) -> Result<(), String> {
     conn.execute(
         r#"
         INSERT INTO documents (path, excerpt, excerpt_hash, source_hash, chunk_index, parent_id)
@@ -219,25 +258,46 @@ pub fn upsert(conn: &Connection, doc: &DocumentUpsert, embedding: &[f32]) -> Res
 }
 
 pub fn load_manifest(conn: &Connection) -> Result<IndexManifest, String> {
-    conn.query_row(
-        r#"
+    let has_table: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name = 'index_manifest')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("read index_manifest: {e}"))?;
+    if !has_table {
+        return Err(MISSING_MANIFEST.to_string());
+    }
+    let manifest = conn
+        .query_row(
+            r#"
         SELECT schema_version, embed_model, embed_weights_sha256,
                chunk_strategy, source_fingerprint, built_at_utc
         FROM index_manifest WHERE id = 1
         "#,
-        [],
-        |row| {
-            Ok(IndexManifest {
-                schema_version: row.get(0)?,
-                embed_model: row.get(1)?,
-                embed_weights_sha256: row.get(2)?,
-                chunk_strategy: row.get(3)?,
-                source_fingerprint: row.get(4)?,
-                built_at_utc: row.get(5)?,
-            })
-        },
-    )
-    .map_err(|_| "missing_index_manifest".to_string())
+            [],
+            |row| {
+                Ok(IndexManifest {
+                    schema_version: row.get(0)?,
+                    embed_model: row.get(1)?,
+                    embed_weights_sha256: row.get(2)?,
+                    chunk_strategy: row.get(3)?,
+                    source_fingerprint: row.get(4)?,
+                    built_at_utc: row.get(5)?,
+                })
+            },
+        )
+        .map_err(|e| match e {
+            rusqlite::Error::QueryReturnedNoRows => MISSING_MANIFEST.to_string(),
+            e => format!("read index_manifest: {e}"),
+        })?;
+    if manifest.schema_version > MANIFEST_SCHEMA_VERSION {
+        return Err(format!(
+            "index_schema_unsupported: index={} supported={MANIFEST_SCHEMA_VERSION} (use a newer latent-lynx)",
+            manifest.schema_version
+        ));
+    }
+    Ok(manifest)
 }
 
 /// Fail closed when query embedder does not match the index manifest (issue #22-D).
@@ -288,6 +348,7 @@ pub fn check_index_writable(
     // Try to load the manifest
     let manifest = match load_manifest(conn) {
         Ok(m) => m,
+        Err(e) if e != MISSING_MANIFEST => return Err(e),
         Err(_) => {
             // No manifest: check if there are any documents
             let count: i64 = conn
@@ -332,6 +393,27 @@ pub fn check_index_writable(
             Ok(())
         }
     }
+}
+
+/// Fingerprint lines of every document in the index, not only the ones of the last run.
+pub fn fingerprint_lines(conn: &Connection) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare("SELECT path, source_hash, excerpt_hash FROM documents")
+        .map_err(|e| format!("prepare fingerprint: {e}"))?;
+    let lines = stmt
+        .query_map([], |row| {
+            let path: String = row.get(0)?;
+            let source_hash: Option<String> = row.get(1)?;
+            let excerpt_hash: String = row.get(2)?;
+            Ok(fingerprint_line(
+                &path,
+                source_hash.as_deref(),
+                &excerpt_hash,
+            ))
+        })
+        .and_then(Iterator::collect)
+        .map_err(|e| format!("read fingerprint: {e}"))?;
+    Ok(lines)
 }
 
 /// Replace the singleton index manifest after a successful index run.
@@ -541,6 +623,42 @@ mod tests {
             err.starts_with("stale_index:embedder_mismatch"),
             "got {err}"
         );
+    }
+
+    #[test]
+    fn allow_stale_accepts_model_and_weights_mismatch() {
+        let tmp = NamedTempFile::new().unwrap();
+        let conn = open(tmp.path()).expect("open");
+        write_manifest(&conn, "model-a", Some("sha-a"), &[]).expect("manifest");
+
+        let err = check_index_fresh(&conn, "model-a", Some("sha-b"), false).unwrap_err();
+        assert_eq!(
+            err,
+            "stale_index:weights_sha256_mismatch: index=sha-a query=sha-b"
+        );
+        check_index_fresh(&conn, "model-a", Some("sha-b"), true).expect("other weights");
+        check_index_fresh(&conn, "model-b", Some("sha-a"), true).expect("other model");
+    }
+
+    #[test]
+    fn failed_upsert_leaves_no_partial_record() {
+        let tmp = NamedTempFile::new().unwrap();
+        let conn = open(tmp.path()).expect("open");
+        conn.execute_batch("DROP TABLE vec_documents").unwrap();
+        let doc = DocumentUpsert {
+            path: "a.txt".into(),
+            excerpt: "a".into(),
+            excerpt_hash: "h".into(),
+            source_hash: None,
+            chunk_index: 0,
+            parent_id: None,
+        };
+        upsert(&conn, &doc, &mock_vector("a")).unwrap_err();
+        let n: i64 = conn
+            .query_row("SELECT COUNT(*) FROM documents", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
+        assert!(conn.is_autocommit(), "savepoint left open");
     }
 
     #[test]

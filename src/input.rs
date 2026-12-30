@@ -102,20 +102,29 @@ pub fn iter_jsonl_limited<R: BufRead, E: Write>(
     reader: R,
     err: E,
     max_record_bytes: usize,
-) -> impl Iterator<Item = AcceptedRecord> {
+) -> JsonlIter<R, E> {
     JsonlIter {
         reader,
         err,
         buf: Vec::new(),
         max_record_bytes: max_record_bytes.max(1),
+        io_error: None,
     }
 }
 
-struct JsonlIter<R, E> {
+pub struct JsonlIter<R, E> {
     reader: R,
     err: E,
     buf: Vec<u8>,
     max_record_bytes: usize,
+    io_error: Option<std::io::Error>,
+}
+
+impl<R, E> JsonlIter<R, E> {
+    /// The read error that ended the iteration early. `None` means a real end of input.
+    pub fn io_error(&self) -> Option<&std::io::Error> {
+        self.io_error.as_ref()
+    }
 }
 
 enum RecordRead {
@@ -188,6 +197,7 @@ impl<R: BufRead, E: Write> Iterator for JsonlIter<R, E> {
                 Ok(RecordRead::Eof) => return None,
                 Err(e) => {
                     let _ = writeln!(self.err, "lynx: skip (io): {e}");
+                    self.io_error = Some(e);
                     return None;
                 }
                 Ok(RecordRead::TooLarge { observed }) => {

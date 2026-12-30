@@ -91,11 +91,13 @@ fn a1_1_2_build_padrao_recusa_candle_e_cita_a_feature() {
         None,
     );
     let stderr = texto(&out.stderr);
-    assert_ne!(out.status.code(), Some(0), "stderr: {stderr}");
+    assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
     assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
     assert!(
-        stderr.contains("--features candle"),
-        "stderr não cita `--features candle`: {stderr}"
+        stderr.contains(
+            "lynx: fatal: embedder=candle requires building with `--features candle` (see models/README.md)"
+        ),
+        "stderr não é o do README: {stderr}"
     );
     // "Nada é baixado", no que se vê de fora: o --model-dir continua vazio e o
     // --db não é criado.
@@ -157,6 +159,35 @@ fn a1_1_3_query_devolve_um_envelope_1_0_0_com_score_e_sem_parent_id() {
     }
 }
 
+/// Indexa por `--input <arquivo>` (stdin vazio) e consulta sem `--top-k`: o padrão é 5.
+#[test]
+fn a1_1_3_index_por_input_e_top_k_padrao_5() {
+    let dir = tempfile::tempdir().expect("diretório temporário");
+    let linhas: Vec<String> = (0..7)
+        .map(|i| format!(r#"{{"id":"r{i}","excerpt":"texto {i}"}}"#))
+        .collect();
+    let entrada = jsonl(dir.path(), "sete.jsonl", &linhas);
+    let db = dir.path().join("lynx.db");
+    let out = rodar_mock(&["--db", s(&db), "--input", s(&entrada)], None);
+    let stderr = texto(&out.stderr);
+    assert_eq!(out.status.code(), Some(0), "stderr: {stderr}");
+    assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
+    assert!(
+        stderr.contains("lynx: done accepted=7 stored=7"),
+        "stderr: {stderr}"
+    );
+
+    let consulta = rodar_mock(&["--db", s(&db), "--query", "texto 3"], None);
+    let stderr = texto(&consulta.stderr);
+    assert_eq!(consulta.status.code(), Some(0), "stderr: {stderr}");
+    assert!(stderr.contains("top_k=5"), "stderr: {stderr}");
+    let envelope: serde_json::Value =
+        serde_json::from_slice(&consulta.stdout).expect("stdout é um objeto JSON");
+    let hits = envelope["hits"].as_array().expect("`hits` é uma lista");
+    assert_eq!(hits.len(), 5, "{envelope}");
+    assert_eq!(hits[0]["id"], "r3", "{envelope}");
+}
+
 #[test]
 fn a1_1_4_query_com_input_avisa_que_o_input_foi_ignorado() {
     let dir = tempfile::tempdir().expect("diretório temporário");
@@ -216,6 +247,7 @@ fn a1_1_6_record_acima_do_limite_e_pulado() {
         stderr.contains("lynx: skip (record too large:"),
         "stderr: {stderr}"
     );
+    assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
 
     // Só a linha grande: nada é aceito, e o exit é 2.
     let so_grande = jsonl(dir.path(), "grande.jsonl", &[grande]);
@@ -230,6 +262,38 @@ fn a1_1_6_record_acima_do_limite_e_pulado() {
         stderr2.contains("lynx: skip (record too large:"),
         "stderr: {stderr2}"
     );
+    assert!(out2.stdout.is_empty(), "stdout deveria ser vazio");
+}
+
+/// Sem `--max-record-bytes`, o limite é 8 MiB por linha, contada a newline.
+#[test]
+fn a1_1_6_limite_padrao_de_8_mib() {
+    const LIMITE: usize = 8 * 1024 * 1024;
+    let dir = tempfile::tempdir().expect("diretório temporário");
+    // Linha de `total` bytes, newline incluída.
+    let linha = |id: &str, total: usize| {
+        let vazia = format!(r#"{{"id":"{id}","excerpt":""}}"#);
+        let enchimento = "x".repeat(total - 1 - vazia.len());
+        format!(r#"{{"id":"{id}","excerpt":"{enchimento}"}}"#)
+    };
+    let entrada = jsonl(
+        dir.path(),
+        "limite.jsonl",
+        &[linha("cabe", LIMITE), linha("passa", LIMITE + 1)],
+    );
+    let db = dir.path().join("lynx.db");
+    let out = rodar_mock(&["--db", s(&db)], Some(&entrada));
+    let stderr = texto(&out.stderr);
+    assert_eq!(out.status.code(), Some(0), "stderr: {stderr}");
+    assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
+    assert!(
+        stderr.contains(&format!("bytes > {LIMITE})")),
+        "stderr: {stderr}"
+    );
+    assert!(
+        stderr.contains("lynx: done accepted=1 stored=1"),
+        "stderr: {stderr}"
+    );
 }
 
 #[test]
@@ -243,9 +307,10 @@ fn a1_1_8_db_inexistente_falha_fechado() {
     assert_eq!(out.status.code(), Some(1), "stderr: {stderr}");
     assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
     assert!(
-        stderr.contains("missing_index_manifest"),
+        stderr.contains("lynx: fatal: missing_index_manifest"),
         "stderr: {stderr}"
     );
+    assert!(!db.exists(), "a consulta não pode criar o --db");
 
     // Diretório pai não existe: a abertura do banco falha.
     let db2 = dir.path().join("pai-inexistente").join("lynx.db");
@@ -256,6 +321,16 @@ fn a1_1_8_db_inexistente_falha_fechado() {
     assert!(
         stderr2.contains("lynx: fatal: open db:"),
         "stderr: {stderr2}"
+    );
+
+    // O mesmo no modo index.
+    let out3 = rodar_mock(&["--db", s(&db2)], Some(&amostra()));
+    let stderr3 = texto(&out3.stderr);
+    assert_eq!(out3.status.code(), Some(1), "stderr: {stderr3}");
+    assert!(out3.stdout.is_empty(), "stdout deveria ser vazio");
+    assert!(
+        stderr3.contains("lynx: fatal: open db:"),
+        "stderr: {stderr3}"
     );
 }
 
@@ -274,6 +349,7 @@ fn a1_1_9_jsonl_sem_registro_aceito_sai_com_exit_2() {
     let out = rodar_mock(&["--db", s(&db)], Some(&entrada));
     let stderr = texto(&out.stderr);
     assert_eq!(out.status.code(), Some(2), "stderr: {stderr}");
+    assert!(out.stdout.is_empty(), "stdout deveria ser vazio");
     assert!(
         stderr.contains("lynx: no accepted records"),
         "stderr: {stderr}"
