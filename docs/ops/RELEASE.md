@@ -96,4 +96,4 @@ Rodam só com `bash`, `coreutils`, `tar`, `jq` e `cargo` (nada instalado no runn
 
 ## SBOM
 
-Os SBOMs do projeto e o que cada um descrevem estão em `docs/ops/SBOM.md`.
+Os SBOMs do projeto e o que cada um descreve estão em `docs/ops/SBOM.md`.
