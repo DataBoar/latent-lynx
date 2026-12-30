@@ -16,6 +16,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **`--query` on a missing `--db`** no longer creates the file. Message and exit code do not change.
 - **`generate-sbom.sh --release-binary`** fails when the binary cannot be hashed. Before, it wrote an SBOM without the digest and exited 0.
 
+### Dependencies
+
+- `rusqlite` 0.41 → 0.44 (bundled SQLite 3.54.1 → 3.55.0). The index format does not change.
+
 ### Security
 
 - `path`/`id` longer than 4096 bytes or with control characters is skipped with a message (ADR-0012, proposed). Absolute paths and `..` stay valid: the field is an opaque identifier.
