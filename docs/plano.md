@@ -67,6 +67,13 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 - **M2.7** Corrigir os greps do A2.3-4 em `scripts/sbom/aceitacao.sh`: `contêiner` sob `LC_ALL=C` e `atest` dentro de `latest`. *(issue #66; antes de liberar a M2.3)*
 - **M2.8** Sugestões em aberto das revisões do SBOM das dependências Cargo (PRs #63, #65 e #67). *(issue #68)*
 
+### Épico de robustez (2026-12-30, antes da M6)
+*Pedido do operador no chat: juntar numa PR só o que havia de mais grave em qualidade, confiabilidade, segurança e SDKs.*
+- `--query` com o prefixo certo do e5 (B1 do PR #61); indexação atômica e consulta que não escreve (ADR-0011, proposto); limites de `path`/`id` (#83; ADR-0012, proposto); `rusqlite` 0.44.
+- **M1.5** Aceitação da M1.1 mais forte e testes de `check_index_fresh`. *(issue #59)*
+- **M2.5** e **M2.8**, na lista da M2, e o B1 do PR #70 (SBOM de release sem digest).
+- A sequência com os consumidores está em `docs/PLAN_BESTIAIS_INTEGRATION.md`. Pe, Pf e a premissa do selo da M3.3 continuam com o operador.
+
 ### M3: ingest do finding-set e digest Tortoise (issue #25)
 - **M3.1** `docs/PLAN_FINDING_SET_INGEST.md` e o desenho do contrato finding-set→JSONL, alinhado com o KP#321 e com o reaproveitamento do `ConvertTo-LynxJsonl.ps1`. *(R10, R13; depende de P3)*
 - **M3.2** Ingest do finding-set pelo contrato, com a rejeição de registros fora dele. *(R10, R11, R5; depende de P3)*
