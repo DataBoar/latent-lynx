@@ -5,8 +5,8 @@
 
 mod retrieval_comum;
 use retrieval_comum::{
-    compute_query_metrics, escolher, load_corpus, load_queries, load_resultados, sha256_file,
-    ModelMetrics, Resultados, SliceMetrics,
+    compute_query_metrics, escolher, issue56_no_topo, load_corpus, load_queries, load_resultados,
+    sha256_file, ModelMetrics, Resultados, SliceMetrics,
 };
 use std::collections::HashMap;
 use std::path::Path;
@@ -219,7 +219,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.9,
                 mrr_at_10: 0.7,
             },
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
 
@@ -245,7 +245,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.8,
                 mrr_at_10: 0.64,
             }, // -0.06
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
     let resultados = Resultados {
@@ -263,7 +263,7 @@ fn d5_1_3_selection_rule() {
     );
 
     // Candidate leaving one issue-56 query out of top 3
-    let mut issue56 = HashMap::new();
+    let mut issue56 = issue56_no_topo();
     issue56.insert("q001".to_string(), Some(4)); // rank 4 > 3
     modelos.insert(
         "candidate_bad_issue56".to_string(),
@@ -325,7 +325,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.9,
                 mrr_at_10: 0.7,
             },
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
     let resultados = Resultados {
@@ -365,7 +365,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.9,
                 mrr_at_10: 0.7,
             },
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
     modelos2.insert(
@@ -389,7 +389,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.9,
                 mrr_at_10: 0.7,
             },
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
     modelos2.insert(
@@ -413,7 +413,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.9,
                 mrr_at_10: 0.7,
             },
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
     let resultados = Resultados {
@@ -453,7 +453,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.9,
                 mrr_at_10: 0.7,
             },
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
     modelos3.insert(
@@ -477,7 +477,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.9,
                 mrr_at_10: 0.7,
             },
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
     modelos3.insert(
@@ -501,7 +501,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.9,
                 mrr_at_10: 0.7,
             },
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
     let resultados = Resultados {
@@ -516,6 +516,20 @@ fn d5_1_3_selection_rule() {
         escolher(&resultados),
         Some("candle-multilingual-e5-small".to_string()),
         "e5 should win when ahead by > 0.02"
+    );
+
+    // Same e5-wins case, but e5 has no rank for one issue-56 query: not eligible, L12 wins
+    let mut incompleto = resultados.clone();
+    incompleto
+        .modelos
+        .get_mut("candle-multilingual-e5-small")
+        .expect("e5")
+        .issue56_rank
+        .remove("q021");
+    assert_eq!(
+        escolher(&incompleto),
+        Some("candle-paraphrase-multilingual-minilm-l12-v2".to_string()),
+        "candidate without one of the 4 issue-56 ranks should not be eligible"
     );
 
     // No eligible -> None
@@ -541,7 +555,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.9,
                 mrr_at_10: 0.7,
             },
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
     modelos4.insert(
@@ -565,7 +579,7 @@ fn d5_1_3_selection_rule() {
                 recall_at_5: 0.9,
                 mrr_at_10: 0.7,
             },
-            issue56_rank: HashMap::new(),
+            issue56_rank: issue56_no_topo(),
         },
     );
     let resultados = Resultados {

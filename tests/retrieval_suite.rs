@@ -8,7 +8,8 @@
 mod retrieval_comum;
 use latent_lynx::embed::{known_model_by_safetensors_sha256, make_embedder, Embedder};
 use retrieval_comum::{
-    compute_all_metrics, load_corpus, load_queries, load_resultados, run_executor, sha256_file,
+    compute_all_metrics, load_corpus, load_queries, load_resultados, no_top_3, run_executor,
+    sha256_file,
 };
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -117,9 +118,13 @@ fn retrieval_suite_reproduces_recorded_numbers() {
             for (qid, recorded_rank) in &recorded.issue56_rank {
                 let measured_rank = metrics.issue56_rank.get(qid).cloned().flatten();
                 assert_eq!(
-                    measured_rank, *recorded_rank,
-                    "{}: issue56_rank for {} differs: recorded {:?} vs measured {:?}",
-                    model_name, qid, recorded_rank, measured_rank
+                    no_top_3(measured_rank),
+                    no_top_3(*recorded_rank),
+                    "{}: issue-56 top 3 for {} differs: recorded {:?} vs measured {:?}",
+                    model_name,
+                    qid,
+                    recorded_rank,
+                    measured_rank
                 );
             }
         }

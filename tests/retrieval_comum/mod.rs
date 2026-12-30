@@ -217,11 +217,29 @@ pub fn compute_all_metrics(
     }
 }
 
+/// Synthetic `issue56_rank`: the 4 issue-56 queries at rank 1.
+pub fn issue56_no_topo() -> HashMap<String, Option<usize>> {
+    ["q001", "q021", "q022", "q023"]
+        .into_iter()
+        .map(|qid| (qid.to_string(), Some(1)))
+        .collect()
+}
+
+/// Condition 5 of the selection rule, for one query: the target is in the top 3.
+pub fn no_top_3(rank: Option<usize>) -> bool {
+    rank.is_some_and(|r| r <= 3)
+}
+
 /// Selection rule for choosing the best model (DM5.1-c).
 /// Returns `Some(id)` of the chosen model, or `None` if no eligible model.
 pub fn escolher(resultados: &Resultados) -> Option<String> {
     let baseline_id = &resultados.baseline;
     let baseline = resultados.modelos.get(baseline_id)?;
+    let issue56_qids: Vec<String> = load_queries()
+        .into_iter()
+        .filter(|q| q.origem.as_deref() == Some("issue-56"))
+        .map(|q| q.qid)
+        .collect();
 
     let mut eligible: Vec<(&String, &ModelMetrics)> = Vec::new();
 
@@ -247,20 +265,11 @@ pub fn escolher(resultados: &Resultados) -> Option<String> {
         if n_en_en > 0.0 && metrics.en_en.recall_at_5 < baseline.en_en.recall_at_5 - 1.0 / n_en_en {
             continue;
         }
-        // Condition 5: all 4 issue-56 queries have target in top 3
-        let mut issue56_ok = true;
-        for rank_opt in metrics.issue56_rank.values() {
-            if let Some(rank) = rank_opt {
-                if *rank > 3 {
-                    issue56_ok = false;
-                    break;
-                }
-            } else {
-                issue56_ok = false;
-                break;
-            }
-        }
-        if !issue56_ok {
+        // Condition 5: all 4 issue-56 queries have target in top 3 (a missing rank fails)
+        if !issue56_qids
+            .iter()
+            .all(|qid| no_top_3(metrics.issue56_rank.get(qid).copied().flatten()))
+        {
             continue;
         }
 
@@ -301,7 +310,7 @@ pub fn escolher(resultados: &Resultados) -> Option<String> {
 }
 
 /// Executor: runs the retrieval suite against a model.
-/// Indexes the corpus using `embed` (document/passage), queries using `embed` (since embed_query doesn't exist yet).
+/// Indexes the corpus using `embed` (document/passage role) and the queries using `embed_query` (query role).
 /// Returns rankings: HashMap<qid, Vec<doc_id>> where doc_ids are sorted by distance (closest first).
 pub fn run_executor(
     model_dir: &Path,
@@ -558,7 +567,7 @@ mod tests {
                     recall_at_5: 0.9,
                     mrr_at_10: 0.7,
                 },
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         modelos.insert(
@@ -582,7 +591,7 @@ mod tests {
                     recall_at_5: 0.9,
                     mrr_at_10: 0.7,
                 }, // no regression
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         let resultados = Resultados {
@@ -620,7 +629,7 @@ mod tests {
                     recall_at_5: 0.9,
                     mrr_at_10: 0.7,
                 },
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         modelos.insert(
@@ -644,7 +653,7 @@ mod tests {
                     recall_at_5: 0.8,
                     mrr_at_10: 0.62,
                 }, // -0.08 (< -0.05)
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         let resultados = Resultados {
@@ -660,7 +669,7 @@ mod tests {
 
     #[test]
     fn escolher_issue56_out_of_top3() {
-        let mut issue56 = HashMap::new();
+        let mut issue56 = issue56_no_topo();
         issue56.insert("q001".to_string(), Some(4)); // rank 4 > 3
 
         let mut modelos = HashMap::new();
@@ -685,7 +694,7 @@ mod tests {
                     recall_at_5: 0.9,
                     mrr_at_10: 0.7,
                 },
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         modelos.insert(
@@ -747,7 +756,7 @@ mod tests {
                     recall_at_5: 0.9,
                     mrr_at_10: 0.7,
                 },
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         modelos.insert(
@@ -771,7 +780,7 @@ mod tests {
                     recall_at_5: 0.9,
                     mrr_at_10: 0.7,
                 }, // same
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         modelos.insert(
@@ -795,7 +804,7 @@ mod tests {
                     recall_at_5: 0.9,
                     mrr_at_10: 0.7,
                 }, // same
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         let resultados = Resultados {
@@ -837,7 +846,7 @@ mod tests {
                     recall_at_5: 0.9,
                     mrr_at_10: 0.7,
                 },
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         modelos.insert(
@@ -861,7 +870,7 @@ mod tests {
                     recall_at_5: 0.9,
                     mrr_at_10: 0.7,
                 }, // same
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         modelos.insert(
@@ -885,7 +894,7 @@ mod tests {
                     recall_at_5: 0.9,
                     mrr_at_10: 0.7,
                 }, // same
-                issue56_rank: HashMap::new(),
+                issue56_rank: issue56_no_topo(),
             },
         );
         let resultados = Resultados {

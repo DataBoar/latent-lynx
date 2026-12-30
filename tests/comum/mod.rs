@@ -35,6 +35,6 @@ pub fn pesos_ou_pendente(id: &str) -> PathBuf {
 pub fn escolher_pesos(id: &str, valor: Option<String>) -> PathBuf {
     match valor {
         Some(v) if !v.is_empty() => PathBuf::from(v),
-        _ => panic!("PENDENTE[{id}]: sem LYNX_MODEL_DIR, não verificado"),
+        _ => panic!("PENDENTE[{id}]: sem o diretório de pesos (LYNX_MODEL_DIR ou LYNX_MODEL_DIR_ALT, conforme o teste), não verificado"),
     }
 }
