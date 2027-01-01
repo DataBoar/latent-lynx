@@ -26,14 +26,14 @@ Version **1.0.0** (`kind: lynx_query_hits`):
 
 ## Index manifest (`index_manifest` table)
 
-Written at the end of a successful index run (`stored > 0`):
+Written at the end of a successful index run (`stored > 0`), in the same transaction as the documents and vectors (ADR-0011, proposed):
 
 | Field | Meaning |
 |-------|---------|
 | `embed_model` | `Embedder::name()` used to build vectors (e.g. `candle-minilm-l6-v2`, `candle-paraphrase-multilingual-minilm-l12-v2`, `candle-multilingual-e5-small`) |
 | `embed_weights_sha256` | SHA-256 of `model.safetensors`; **never NULL for candle embedders** (v0.1.0 wrote NULL for L6; compat path accepts NULL + same name and upgrades to non-NULL on next index) |
 | `chunk_strategy` | `whole-excerpt-v1` (one chunk per JSONL record today) |
-| `source_fingerprint` | SHA-256 of sorted `path\tsource_hash\texcerpt_hash` lines |
+| `source_fingerprint` | SHA-256 of sorted `path\tsource_hash\texcerpt_hash` lines, one per row of `documents` (the whole index, not only the last run) |
 
 ### Manifest schema
 
@@ -62,7 +62,7 @@ Before the first `upsert`, Lynx calls `store::check_index_writable(conn, embed_m
 | manifest with same `embed_model` AND stored hash is NULL (v0.1.0 compat) | Ok (upgrades to non-NULL on write) | — |
 | manifest with **different** `embed_model` | Err | `index_model_mismatch:embedder: index=<id> run=<id> (use a new --db to change model)` |
 | same `embed_model`, stored hash **differs** from runtime | Err | `index_model_mismatch:weights_sha256: index=<hex> run=<hex ou (none)> (use a new --db to change model)` |
-| no manifest, but documents exist (crashed before manifest write) | Err | `index_model_unknown: db has <n> vectors and no index manifest (use a new --db)` |
+| no manifest, but documents exist (left by a version without atomic runs) | Err | `index_model_unknown: db has <n> vectors and no index manifest (use a new --db)` |
 
 On `Err`: CLI prints `lynx: fatal: <message>`, exit 1, stdout empty, **DB unchanged** (no docs, vectors, or manifest modified).
 
@@ -70,7 +70,8 @@ On `Err`: CLI prints `lynx: fatal: <message>`, exit 1, stdout empty, **DB unchan
 
 On `--query`, Lynx loads the manifest and **refuses** (exit failure) when:
 
-- manifest missing → `missing_index_manifest`
+- manifest or `--db` file missing → `missing_index_manifest` (the file is not created)
+- manifest `schema_version` newer than this binary → `index_schema_unsupported: index=<n> supported=<n> (use a newer latent-lynx)` (index mode refuses it too)
 - `embed_model` differs → `stale_index:embedder_mismatch: index=<id> query=<id>`
 - manifest has non-NULL `embed_weights_sha256` and runtime differs → `stale_index:weights_sha256_mismatch: index=<hex> query=<hex>`
 - manifest has NULL hash and same `embed_model` → **accept** (v0.1.0 compat; L6 name could only come from L6 bundle)

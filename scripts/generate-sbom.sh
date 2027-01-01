@@ -28,6 +28,7 @@ fatal() {
 manifest="$REPO_ROOT/Cargo.toml"
 out_dir="$REPO_ROOT/sbom"
 out_dir_given=0
+release_mode=0
 release_binary=""
 release_output=""
 while [ $# -gt 0 ]; do
@@ -45,11 +46,13 @@ while [ $# -gt 0 ]; do
             ;;
         --release-binary)
             [ $# -ge 2 ] || fatal argumento_invalido "--release-binary precisa de um valor"
+            release_mode=1
             release_binary="$2"
             shift 2
             ;;
         --output)
             [ $# -ge 2 ] || fatal argumento_invalido "--output precisa de um valor"
+            release_mode=1
             release_output="$2"
             shift 2
             ;;
@@ -122,7 +125,9 @@ build_runtime_doc() {
     '
 }
 
-# Lê a versão do pacote do manifest; só isso, não confere o Cargo.lock.
+# Lê a versão do pacote latent-lynx no manifest; só isso, não confere o Cargo.lock.
+# Fora do modo de release, um manifest de um pacote só com outro nome também serve
+# (as fixtures dos testes); no de release, a versão de outro pacote seria evidência falsa.
 # No sucesso imprime a versão; no falho imprime a linha 'error:' do cargo.
 version_of() {
     local mf="$1" m meta_err err_line
@@ -135,27 +140,30 @@ version_of() {
         return 1
     fi
     rm -f -- "$meta_err"
-    if ! meta=$(jq -r '.packages[0].version' <<<"$m"); then
+    if ! meta=$(jq -r --argjson release "$release_mode" '
+            .packages
+            | (map(select(.name == "latent-lynx"))[0]
+                // (if $release == 0 and length == 1 then .[0] else null end))
+            | .version' <<<"$m"); then
         echo "version ausente no metadata"
         return 1
     fi
     if [ -z "$meta" ] || [ "$meta" = "null" ]; then
-        echo "version ausente no metadata"
+        echo "pacote latent-lynx ausente no metadata de $mf"
         return 1
     fi
     printf '%s\n' "$meta"
 }
 
 # ===== Modo de release: escreve só o <arquivo>, com o SHA-256 do binário. =====
-if [ -n "$release_binary" ] || [ -n "$release_output" ]; then
-    if { [ -n "$release_binary" ] && [ -z "$release_output" ]; } \
-        || { [ -z "$release_binary" ] && [ -n "$release_output" ]; } \
-        || [ "$out_dir_given" -eq 1 ]; then
-        fatal bad_args "--release-binary e --output entram juntos, sem --out-dir"
+if [ "$release_mode" -eq 1 ]; then
+    if [ -z "$release_binary" ] || [ -z "$release_output" ] || [ "$out_dir_given" -eq 1 ]; then
+        fatal bad_args "--release-binary e --output entram juntos, sem valor vazio e sem --out-dir"
     fi
 
-    # a mesma regra do scripts/release/package.sh: existe, é regular e é executável.
-    if [ ! -f "$release_binary" ] || [ ! -x "$release_binary" ]; then
+    # a mesma regra do scripts/release/package.sh (existe, é regular e é executável),
+    # mais a leitura, que o digest exige.
+    if [ ! -f "$release_binary" ] || [ ! -x "$release_binary" ] || [ ! -r "$release_binary" ]; then
         fatal binary_missing "$release_binary"
     fi
 
@@ -175,7 +183,12 @@ if [ -n "$release_binary" ] || [ -n "$release_output" ]; then
         fatal cargo_metadata_failed "$rel_ver"
     fi
 
-    bin_hash=$(sha256sum -- "$release_binary" | cut -d ' ' -f1)
+    # Sem digest não há SBOM de release: a falha do sha256sum, ou uma saída que não
+    # seja um SHA-256, para aqui. Pelo stdin, um nome com "\" não muda a saída.
+    bin_hash=$(sha256sum <"$release_binary" | cut -d ' ' -f1) \
+        || fatal binary_missing "não consegui ler $release_binary"
+    [[ $bin_hash =~ ^[0-9a-f]{64}$ ]] \
+        || fatal binary_missing "sha256sum não devolveu um SHA-256 para $release_binary"
 
     rel_tmp="$rel_outdir/.sbom-rel-$$"
     if ! build_runtime_doc "$rel_ver" "$bin_hash" >"$rel_tmp"; then

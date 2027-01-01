@@ -2600,7 +2600,7 @@
     },
     {
       "author": "The rusqlite developers",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#libsqlite3-sys@0.39.1",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#libsqlite3-sys@0.41.0",
       "description": "Native bindings to the libsqlite3 library",
       "externalReferences": [
         {
@@ -2615,7 +2615,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "14a5f01b87b92705d07b433c06f96cbc764637d81a0bffb5734ce17cf0f9a2b3"
+          "content": "7afda52a0fe64b054cb7027592478e1121f85e3a81cb767e9920eeb4578572aa"
         }
       ],
       "licenses": [
@@ -2624,10 +2624,10 @@
         }
       ],
       "name": "libsqlite3-sys",
-      "purl": "pkg:cargo/libsqlite3-sys@0.39.1",
+      "purl": "pkg:cargo/libsqlite3-sys@0.41.0",
       "scope": "required",
       "type": "library",
-      "version": "0.39.1"
+      "version": "0.41.0"
     },
     {
       "author": "Dan Gohman <dev@sunfishcode.online>",
@@ -4045,7 +4045,7 @@
     },
     {
       "author": "The rusqlite developers",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#rusqlite@0.41.1",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#rusqlite@0.44.0",
       "description": "Ergonomic wrapper for SQLite",
       "externalReferences": [
         {
@@ -4060,7 +4060,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "da9bba6f3506135e120a6586df05be18b48d18896600646a4bec8f993d91a594"
+          "content": "18c59678a9392184cbb205d0b162dd5a96950101ed44679c7afbe676dd6e2cb9"
         }
       ],
       "licenses": [
@@ -4069,10 +4069,10 @@
         }
       ],
       "name": "rusqlite",
-      "purl": "pkg:cargo/rusqlite@0.41.1",
+      "purl": "pkg:cargo/rusqlite@0.44.0",
       "scope": "required",
       "type": "library",
-      "version": "0.41.1"
+      "version": "0.44.0"
     },
     {
       "author": "Dan Gohman <dev@sunfishcode.online>, Jakub Konka <kubkon@jakubkonka.com>",
@@ -4625,7 +4625,7 @@
     },
     {
       "author": "Spxg <noz@live.com>",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#sqlite-wasm-rs@0.6.3",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#sqlite-wasm-rs@0.7.1",
       "description": "`wasm32-unknown-unknown` bindings to the libsqlite3 library.",
       "externalReferences": [
         {
@@ -4640,7 +4640,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "a6cd504cecbfe7eef649988840f9a6cb768d11085efec138f8e99f160632d867"
+          "content": "96a699020b511fe064f00451f05c8730f19da4d06a1c979e601737569e8ab468"
         }
       ],
       "licenses": [
@@ -4649,10 +4649,10 @@
         }
       ],
       "name": "sqlite-wasm-rs",
-      "purl": "pkg:cargo/sqlite-wasm-rs@0.6.3",
+      "purl": "pkg:cargo/sqlite-wasm-rs@0.7.1",
       "scope": "required",
       "type": "library",
-      "version": "0.6.3"
+      "version": "0.7.1"
     },
     {
       "author": "Robert Grosse <n210241048576@gmail.com>",
@@ -6089,7 +6089,7 @@
         "registry+https://github.com/rust-lang/crates.io-index#candle-transformers@0.11.1",
         "registry+https://github.com/rust-lang/crates.io-index#clap@4.6.5",
         "registry+https://github.com/rust-lang/crates.io-index#hex@0.4.3",
-        "registry+https://github.com/rust-lang/crates.io-index#rusqlite@0.41.1",
+        "registry+https://github.com/rust-lang/crates.io-index#rusqlite@0.44.0",
         "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.229",
         "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.157",
         "registry+https://github.com/rust-lang/crates.io-index#sha2@0.10.9",
@@ -6704,9 +6704,10 @@
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#cc@1.4.0",
         "registry+https://github.com/rust-lang/crates.io-index#pkg-config@0.3.33",
+        "registry+https://github.com/rust-lang/crates.io-index#sqlite-wasm-rs@0.7.1",
         "registry+https://github.com/rust-lang/crates.io-index#vcpkg@0.2.15"
       ],
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#libsqlite3-sys@0.39.1"
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#libsqlite3-sys@0.41.0"
     },
     {
       "ref": "registry+https://github.com/rust-lang/crates.io-index#linux-raw-sys@0.12.1"
@@ -6984,11 +6985,10 @@
         "registry+https://github.com/rust-lang/crates.io-index#fallible-iterator@0.3.0",
         "registry+https://github.com/rust-lang/crates.io-index#fallible-streaming-iterator@0.1.9",
         "registry+https://github.com/rust-lang/crates.io-index#hashlink@0.12.2",
-        "registry+https://github.com/rust-lang/crates.io-index#libsqlite3-sys@0.39.1",
-        "registry+https://github.com/rust-lang/crates.io-index#smallvec@1.15.2",
-        "registry+https://github.com/rust-lang/crates.io-index#sqlite-wasm-rs@0.6.3"
+        "registry+https://github.com/rust-lang/crates.io-index#libsqlite3-sys@0.41.0",
+        "registry+https://github.com/rust-lang/crates.io-index#smallvec@1.15.2"
       ],
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#rusqlite@0.41.1"
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#rusqlite@0.44.0"
     },
     {
       "dependsOn": [
@@ -7099,7 +7099,7 @@
         "registry+https://github.com/rust-lang/crates.io-index#cc@1.4.0",
         "registry+https://github.com/rust-lang/crates.io-index#rsqlite-vfs@0.2.0"
       ],
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#sqlite-wasm-rs@0.6.3"
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#sqlite-wasm-rs@0.7.1"
     },
     {
       "ref": "registry+https://github.com/rust-lang/crates.io-index#stable_deref_trait@1.2.1"

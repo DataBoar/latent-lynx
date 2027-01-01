@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# scripts/sbom/test.sh — testes D da tarefa M2.2 (issue #37)
-# D2.2-1 (premissas) e D2.2-2 a D2.2-13, D2.2-15, D2.2-16
+# scripts/sbom/test.sh — testes D dos SBOMs: M2.2 (issue #37), M2.3 (#38),
+# M2.5 (#40, scripts/check-sbom.sh) e M2.8 (#68)
 # Formato igual ao scripts/release/test.sh: exit 0 se todos passam, 1 se algum falha.
 # Sem git, sem rede; fixtures sempre copiadas para mktemp -d com cleanup.
 
@@ -9,16 +9,20 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SBOM_GEN="$REPO_ROOT/scripts/generate-sbom.sh"
+SBOM_CHECK="$REPO_ROOT/scripts/check-sbom.sh"
 VALIDATE="$SCRIPT_DIR/validate.py"
 FIXTURES="$SCRIPT_DIR/fixtures"
 CHECK_ALL="$REPO_ROOT/scripts/check-all.sh"
 
 PASS=0
 FAIL=0
+SKIP=0
 
 # O D2.2-1 roda a ferramenta no repositório com --override-filename; o arquivo
-# sai ao lado do Cargo.toml da raiz. Este trap garante que nada sobra.
-trap 'rm -f "$REPO_ROOT/sbom-premise-probe.json"' EXIT
+# sai ao lado do Cargo.toml da raiz, com nome único por execução, para duas
+# execuções ao mesmo tempo não se atropelarem. Este trap garante que nada sobra.
+PROBE="sbom-premise-probe-$$"
+trap 'rm -f "$REPO_ROOT/$PROBE.json"' EXIT
 
 # Gera o SBOM com o script para um out-dir; falha se o script falhar ou o
 # arquivo não aparecer. $1: out-dir; $2: argumentos extras (ex.: --manifest-path).
@@ -440,6 +444,16 @@ d232() {
     for needle in mock safetensors /home/ /tmp/ /Users/; do
         grep -qF "$needle" "$F" && { rm -rf "$T"; return 1; }
     done
+    # o arquivo inteiro é o documento do contrato: nenhum campo a mais, em nível nenhum
+    jq -S --indent 2 -n --arg v "$VERSION" '{
+        bomFormat: "CycloneDX", specVersion: "1.5", version: 1,
+        metadata: {component: {
+            type: "application", name: "latent-lynx", version: $v,
+            "bom-ref": ("latent-lynx@" + $v),
+            properties: [
+                {name: "cdx:rustc:sbom:target:triple", value: "x86_64-unknown-linux-gnu"},
+                {name: "latent-lynx:cargo:features", value: "candle"}]}}}' \
+        | cmp -s - "$F" || { rm -rf "$T"; return 1; }
     rm -rf "$T"
     return 0
 }
@@ -561,79 +575,117 @@ d236() {
     return 0
 }
 
+# foto <pasta>: nomes e conteúdo de tudo o que há nela, para comparar antes e depois.
+foto() {
+    (cd "$1" && find . | sort && find . -type f -exec sha256sum {} + 2>/dev/null | sort)
+}
+
+# recusa_release <pasta> <código> <argumentos do gerador...>: exit 1, o código do
+# contrato no stderr e a pasta exatamente como estava (nem saída, nem temporário).
+recusa_release() {
+    local T="$1" codigo="$2" antes out rc
+    shift 2
+    antes=$(foto "$T")
+    out=$("$SBOM_GEN" "$@" 2>&1)
+    rc=$?
+    [ $rc -eq 1 ] || { echo "$codigo: exit $rc, esperado 1: $out"; return 1; }
+    grep -q "generate-sbom: fatal: $codigo: " <<<"$out" \
+        || { echo "stderr sem $codigo: $out"; return 1; }
+    [ "$(foto "$T")" = "$antes" ] || { echo "$codigo: a pasta mudou"; return 1; }
+}
+
 # D2.3-7: cada caso de falha do contrato sai 1 com o código certo e não cria nada.
 d237() {
-    local T BIN OUT
+    local T rc
     T=$(mktemp -d) || return 1
-    BIN="$T/nao-existe"
-    OUT="$T/out1.json"
-    # binário inexistente
-    local OUTCAP
-    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" --output "$OUT" 2>&1)
-    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
-    echo "$OUTCAP" | grep -q "binary_missing" || { rm -rf "$T"; return 1; }
-    [ ! -f "$OUT" ] || { rm -rf "$T"; return 1; }
+    printf 'BINARIO-FIXO\n' > "$T/bin"
+    chmod +x "$T/bin"
+    printf 'conteudo' > "$T/bin-sem-perm"
+    echo "PREEXISTENTE" > "$T/existente.json"
+    recusa_release "$T" binary_missing --release-binary "$T/nao-existe" --output "$T/out.json" \
+        && recusa_release "$T" binary_missing --release-binary "$T/bin-sem-perm" --output "$T/out.json" \
+        && recusa_release "$T" output_exists --release-binary "$T/bin" --output "$T/existente.json" \
+        && recusa_release "$T" output_dir_missing --release-binary "$T/bin" --output "$T/nao-existe/out.json" \
+        && recusa_release "$T" bad_args --release-binary "$T/bin" \
+        && recusa_release "$T" bad_args --output "$T/out.json" \
+        && recusa_release "$T" bad_args --release-binary "$T/bin" --output "$T/out.json" --out-dir "$T/o"
+    rc=$?
     rm -rf "$T"
+    return $rc
+}
 
+# D2.3-10 (B1 do PR #70): o sha256sum que falha, ou que não devolve um SHA-256,
+# nunca vira um SBOM de release sem digest.
+d2310() {
+    local T rc
     T=$(mktemp -d) || return 1
-    # arquivo sem permissão de execução
-    BIN="$T/bin-sem-perm"
-    OUT="$T/out2.json"
-    printf 'conteudo' > "$BIN"
-    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" --output "$OUT" 2>&1)
-    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
-    echo "$OUTCAP" | grep -q "binary_missing" || { rm -rf "$T"; return 1; }
+    mkdir -p "$T/falha" "$T/lixo"
+    printf '#!/bin/sh\nexit 1\n' > "$T/falha/sha256sum"
+    printf '#!/bin/sh\necho "nao-e-um-hash  -"\n' > "$T/lixo/sha256sum"
+    chmod +x "$T/falha/sha256sum" "$T/lixo/sha256sum"
+    printf 'BINARIO-FIXO\n' > "$T/bin"
+    chmod +x "$T/bin"
+    PATH="$T/falha:$PATH" recusa_release "$T" binary_missing --release-binary "$T/bin" --output "$T/out.json" \
+        && PATH="$T/lixo:$PATH" recusa_release "$T" binary_missing --release-binary "$T/bin" --output "$T/out.json"
+    rc=$?
     rm -rf "$T"
+    return $rc
+}
 
+# D2.3-11 (B1 do PR #70): binário executável, mas sem leitura (chmod 0111).
+# O root lê assim mesmo: a execução abaixo pula este caso quando roda como root.
+d2311() {
+    local T rc
     T=$(mktemp -d) || return 1
-    # output já existe
-    BIN="$T/bin"
-    OUT="$T/existente.json"
-    printf 'BINARIO-FIXO\n' > "$BIN"
-    chmod +x "$BIN"
-    echo "PREEXISTENTE" > "$OUT"
-    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" --output "$OUT" 2>&1)
-    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
-    echo "$OUTCAP" | grep -q "output_exists" || { rm -rf "$T"; return 1; }
-    [ "$(cat "$OUT")" = "PREEXISTENTE" ] || { rm -rf "$T"; return 1; }
+    printf 'BINARIO-FIXO\n' > "$T/bin"
+    chmod 0111 "$T/bin"
+    recusa_release "$T" binary_missing --release-binary "$T/bin" --output "$T/out.json"
+    rc=$?
     rm -rf "$T"
+    return $rc
+}
 
+# D2.3-12: valor vazio não cai no modo normal, que reescreveria o sbom/ versionado.
+# O CARGO_CYCLONEDX inexistente garante que, se cair, ele não escreve nada.
+d2312() {
+    local T rc FORA=/caminho/inexistente
     T=$(mktemp -d) || return 1
-    # pasta do output inexistente
-    BIN="$T/bin"
-    OUT="$T/pasta-nao-existe/out.json"
-    printf 'BINARIO-FIXO\n' > "$BIN"
-    chmod +x "$BIN"
-    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" --output "$OUT" 2>&1)
-    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
-    echo "$OUTCAP" | grep -q "output_dir_missing" || { rm -rf "$T"; return 1; }
+    printf 'BINARIO-FIXO\n' > "$T/bin"
+    chmod +x "$T/bin"
+    CARGO_CYCLONEDX=$FORA recusa_release "$T" bad_args --release-binary "" --output "" \
+        && CARGO_CYCLONEDX=$FORA recusa_release "$T" bad_args --release-binary "" \
+        && CARGO_CYCLONEDX=$FORA recusa_release "$T" bad_args --output "" \
+        && CARGO_CYCLONEDX=$FORA recusa_release "$T" bad_args --release-binary "$T/bin" --output "" \
+        && CARGO_CYCLONEDX=$FORA recusa_release "$T" bad_args --release-binary "" --output "$T/out.json"
+    rc=$?
     rm -rf "$T"
+    return $rc
+}
 
+# D2.3-13: a versão é a do pacote latent-lynx, não a do primeiro do workspace; um
+# manifest sem o latent-lynx não gera SBOM de release.
+d2313() {
+    local T p rc
     T=$(mktemp -d) || return 1
-    # só --release-binary, sem --output
-    BIN="$T/bin"
-    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" 2>&1)
-    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
-    echo "$OUTCAP" | grep -q "bad_args" || { rm -rf "$T"; return 1; }
+    printf '[workspace]\nmembers = ["aaa", "latent-lynx"]\nresolver = "2"\n' > "$T/Cargo.toml"
+    for p in aaa:9.9.9 latent-lynx:1.2.3; do
+        mkdir -p "$T/${p%:*}/src"
+        touch "$T/${p%:*}/src/lib.rs"
+        printf '[package]\nname = "%s"\nversion = "%s"\nedition = "2021"\n' \
+            "${p%:*}" "${p#*:}" > "$T/${p%:*}/Cargo.toml"
+    done
+    printf 'BINARIO-FIXO\n' > "$T/bin"
+    chmod +x "$T/bin"
+    "$SBOM_GEN" --release-binary "$T/bin" --output "$T/out.json" --manifest-path "$T/Cargo.toml" \
+        || { rm -rf "$T"; return 1; }
+    p=$(jq -r '.metadata.component | .version + " " + ."bom-ref"' "$T/out.json")
+    [ "$p" = "1.2.3 latent-lynx@1.2.3" ] \
+        || { echo "versão errada: $p"; rm -rf "$T"; return 1; }
+    recusa_release "$T" cargo_metadata_failed --release-binary "$T/bin" \
+        --output "$T/out2.json" --manifest-path "$FIXTURES/crate-min/Cargo.toml"
+    rc=$?
     rm -rf "$T"
-
-    T=$(mktemp -d) || return 1
-    # só --output, sem --release-binary
-    OUTCAP=$("$SBOM_GEN" --output "$T/out.json" 2>&1)
-    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
-    echo "$OUTCAP" | grep -q "bad_args" || { rm -rf "$T"; return 1; }
-    rm -rf "$T"
-
-    T=$(mktemp -d) || return 1
-    # --release-binary junto com --out-dir
-    BIN="$T/bin"
-    printf 'BINARIO-FIXO\n' > "$BIN"
-    chmod +x "$BIN"
-    OUTCAP=$("$SBOM_GEN" --release-binary "$BIN" --output "$T/out.json" --out-dir "$T/o" 2>&1)
-    [ $? -eq 1 ] || { rm -rf "$T"; return 1; }
-    echo "$OUTCAP" | grep -q "bad_args" || { rm -rf "$T"; return 1; }
-    rm -rf "$T"
-    return 0
+    return $rc
 }
 
 # D2.3-8: --out-dir com os dois arquivos de conteúdo conhecido e
@@ -732,17 +784,220 @@ EOF
     d239_one "$T" "$FAKE2" "normalize_failed"
 }
 
+# sbom_fixture <pasta>: crate-min com uma dependência local (sem registro, sem
+# rede) em <pasta>/crate-min e os dois SBOMs dela, em dia, em <pasta>/sbom.
+sbom_fixture() {
+    local T="$1"
+    fixture_copy crate-min "$T" || return 1
+    mkdir -p "$T/crate-min/dep-local/src"
+    touch "$T/crate-min/dep-local/src/lib.rs"
+    printf '[package]\nname = "dep-local"\nversion = "0.2.0"\nedition = "2021"\n' \
+        > "$T/crate-min/dep-local/Cargo.toml"
+    "$SBOM_GEN" --manifest-path "$T/crate-min/Cargo.toml" --out-dir "$T/sbom"
+}
+
+# checa <pasta> <exit esperado> <texto esperado no stderr, ou "">: roda o
+# check-sbom na fixture; em qualquer caso, a pasta inteira fica como estava.
+checa() {
+    local T="$1" esperado="$2" texto="$3" antes rc
+    antes=$(foto "$T")
+    CHECA_ERR=$("$SBOM_CHECK" --manifest-path "$T/crate-min/Cargo.toml" --sbom-dir "$T/sbom" 2>&1)
+    rc=$?
+    [ $rc -eq "$esperado" ] || { echo "exit $rc, esperado $esperado: $CHECA_ERR"; return 1; }
+    grep -qF -- "$texto" <<<"$CHECA_ERR" || { echo "stderr sem '$texto': $CHECA_ERR"; return 1; }
+    [ "$(foto "$T")" = "$antes" ] || { echo "o check-sbom mudou a pasta"; return 1; }
+}
+
+# D2.5-1: em dia -> exit 0 e saída vazia.
+d251() {
+    local T rc
+    T=$(mktemp -d) || return 1
+    sbom_fixture "$T" && checa "$T" 0 "" && [ -z "$CHECA_ERR" ]
+    rc=$?
+    rm -rf "$T"
+    return $rc
+}
+
+# D2.5-2 (T2.4): mudar uma dependência sem regenerar -> o gate falha, aponta só o
+# SBOM das dependências e dá o comando, que, rodado, deixa o gate verde.
+d252() {
+    local T APP rc
+    T=$(mktemp -d) || return 1
+    APP="$T/sbom/sbom-application.cdx.json"
+    sbom_fixture "$T" || { rm -rf "$T"; return 1; }
+    checa "$T" 0 "" || { rm -rf "$T"; return 1; }
+    printf '\n[dependencies]\ndep-local = { path = "dep-local" }\n' >> "$T/crate-min/Cargo.toml"
+    cargo generate-lockfile --offline --manifest-path "$T/crate-min/Cargo.toml" \
+        || { rm -rf "$T"; return 1; }
+    checa "$T" 1 "check-sbom: fatal: sbom_stale: $APP" \
+        && ! grep -qF "sbom-runtime.cdx.json" <<<"$CHECA_ERR" \
+        && grep -qF "scripts/generate-sbom.sh --manifest-path $T/crate-min/Cargo.toml --out-dir $T/sbom" <<<"$CHECA_ERR" \
+        && "$SBOM_GEN" --manifest-path "$T/crate-min/Cargo.toml" --out-dir "$T/sbom" \
+        && checa "$T" 0 ""
+    rc=$?
+    rm -rf "$T"
+    return $rc
+}
+
+# D2.5-3: mudar a versão envelhece os dois, e a mensagem cita os dois.
+d253() {
+    local T rc
+    T=$(mktemp -d) || return 1
+    sbom_fixture "$T" || { rm -rf "$T"; return 1; }
+    sed -i 's/^version = "0.1.0"/version = "0.1.1"/' "$T/crate-min/Cargo.toml" "$T/crate-min/Cargo.lock"
+    checa "$T" 1 "sbom_stale: $T/sbom/sbom-application.cdx.json" \
+        && checa "$T" 1 "sbom_stale: $T/sbom/sbom-runtime.cdx.json"
+    rc=$?
+    rm -rf "$T"
+    return $rc
+}
+
+# D2.5-4: cada um dos dois ausente, sem JSON, com outro bomFormat e editado à mão.
+d254() {
+    local T F
+    for F in sbom-application.cdx.json sbom-runtime.cdx.json; do
+        T=$(mktemp -d) || return 1
+        sbom_fixture "$T" || { rm -rf "$T"; return 1; }
+        mv "$T/sbom/$F" "$T/guardado"
+        checa "$T" 1 "check-sbom: fatal: sbom_missing: $T/sbom/$F" || { rm -rf "$T"; return 1; }
+        printf '{não é json' > "$T/sbom/$F"
+        checa "$T" 1 "check-sbom: fatal: sbom_invalid: $T/sbom/$F" || { rm -rf "$T"; return 1; }
+        jq '.bomFormat = "SPDX"' "$T/guardado" > "$T/sbom/$F"
+        checa "$T" 1 "check-sbom: fatal: sbom_invalid: $T/sbom/$F" || { rm -rf "$T"; return 1; }
+        { cat "$T/guardado"; echo; } > "$T/sbom/$F"
+        checa "$T" 1 "check-sbom: fatal: sbom_stale: $T/sbom/$F" || { rm -rf "$T"; return 1; }
+        rm -rf "$T"
+    done
+}
+
+# D2.5-5: sem conseguir regenerar (ferramenta ausente, lock velho), o gate falha e
+# repassa o código do gerador; nunca conta como em dia.
+d255() {
+    local T rc
+    T=$(mktemp -d) || return 1
+    sbom_fixture "$T" || { rm -rf "$T"; return 1; }
+    CARGO_CYCLONEDX=/caminho/inexistente checa "$T" 1 "check-sbom: fatal: regenerate_failed: " \
+        && grep -qF "cargo_cyclonedx_missing" <<<"$CHECA_ERR" \
+        && sed -i 's/^version = "0.1.0"/version = "0.1.1"/' "$T/crate-min/Cargo.toml" \
+        && checa "$T" 1 "check-sbom: fatal: regenerate_failed: " \
+        && grep -qF "cargo_metadata_failed" <<<"$CHECA_ERR"
+    rc=$?
+    rm -rf "$T"
+    return $rc
+}
+
+# D2.5-6: opção desconhecida, sem valor ou com valor vazio -> bad_args.
+d256() {
+    local out
+    out=$("$SBOM_CHECK" --nao-existe 2>&1) && return 1
+    grep -qF "check-sbom: fatal: bad_args: " <<<"$out" || return 1
+    out=$("$SBOM_CHECK" --sbom-dir 2>&1) && return 1
+    grep -qF "check-sbom: fatal: bad_args: " <<<"$out" || return 1
+    out=$("$SBOM_CHECK" --sbom-dir "" 2>&1) && return 1
+    grep -qF "check-sbom: fatal: bad_args: " <<<"$out"
+}
+
+# gate_falso <pasta>: só o check-all.sh real, numa árvore com cargo, python3 e
+# scripts filhos falsos (saem 0) e um PATH que só tem os falsos e o básico.
+# O teste muda os falsos que quiser; roda_gate executa, sem o tier de segurança.
+gate_falso() {
+    local T="$1" c
+    mkdir -p "$T/bin" "$T/scripts/release" "$T/scripts/sbom"
+    cp "$CHECK_ALL" "$T/scripts/check-all.sh"
+    for c in bash sh dirname mktemp tail sed rm; do
+        ln -s "$(command -v "$c")" "$T/bin/$c"
+    done
+    for c in bin/cargo bin/python3 bin/jq bin/cargo-cyclonedx \
+        scripts/release/test.sh scripts/sbom/test.sh scripts/check-sbom.sh; do
+        printf '#!/bin/sh\nexit 0\n' > "$T/$c"
+        chmod +x "$T/$c"
+    done
+}
+roda_gate() {
+    GATE_OUT=$(env -u LYNX_MODEL_DIR PATH="$1/bin" bash "$1/scripts/check-all.sh" --skip-security 2>&1)
+}
+
+# D2.5-7: o check-all roda o check-sbom; se ele falha, o gate sai 1 e o nomeia.
+d257() {
+    local T rc
+    T=$(mktemp -d) || return 1
+    gate_falso "$T"
+    roda_gate "$T"
+    if [ $? -ne 2 ] || ! grep -qF "sbom atualizado: OK" <<<"$GATE_OUT"; then
+        echo "$GATE_OUT"; rm -rf "$T"; return 1
+    fi
+    printf '#!/bin/sh\nexit 1\n' > "$T/scripts/check-sbom.sh"
+    roda_gate "$T"
+    [ $? -eq 1 ] && grep -qE "FALHOU em 1 etapa\(s\): sbom atualizado" <<<"$GATE_OUT"
+    rc=$?
+    [ $rc -eq 0 ] || echo "$GATE_OUT"
+    rm -rf "$T"
+    return $rc
+}
+
+# D2.8-1 (S4): o check-all lista todas as ferramentas do SBOM que faltam, não só a
+# primeira, e nenhuma etapa do SBOM conta como OK.
+d281() {
+    local T f lista rc=0
+    T=$(mktemp -d) || return 1
+    gate_falso "$T"
+    rm -f "$T/bin/jq" "$T/bin/cargo-cyclonedx"
+    printf '#!/bin/sh\nexit 1\n' > "$T/bin/python3"
+    roda_gate "$T"
+    [ $? -eq 2 ] || rc=1
+    lista=$(grep "FERRAMENTAS AUSENTES" <<<"$GATE_OUT")
+    for f in python3-jsonschema cargo-cyclonedx jq; do
+        [ "$(grep -oE "(^| )$f( |$|[^a-z0-9-])" <<<"$lista" | wc -l)" -eq 1 ] \
+            || { echo "$f não aparece uma vez em: $lista"; rc=1; }
+    done
+    grep -qE "sbom (scripts|atualizado): OK" <<<"$GATE_OUT" && rc=1
+    rm -rf "$T"
+    return $rc
+}
+
+# D2.8-2 (S3): o validate.py recusa campo a mais e licença fora da lista SPDX.
+d282() {
+    local T out rc=0 filtro
+    T=$(mktemp -d) || return 1
+    fixture_copy crate-min "$T" || { rm -rf "$T"; return 1; }
+    "$SBOM_GEN" --manifest-path "$T/crate-min/Cargo.toml" --out-dir "$T" \
+        || { rm -rf "$T"; return 1; }
+    python3 "$VALIDATE" "$T/sbom-runtime.cdx.json" || rc=1
+    for filtro in '.campo_a_mais = 1' \
+        '.metadata.component.licenses = [{license: {id: "nao-e-spdx"}}]'; do
+        jq "$filtro" "$T/sbom-runtime.cdx.json" > "$T/invalido.json"
+        out=$(python3 "$VALIDATE" "$T/invalido.json" 2>&1)
+        if [ $? -ne 1 ] || ! grep -q "^inválido: " <<<"$out"; then
+            echo "aceitou: $filtro ($out)"; rc=1
+        fi
+    done
+    rm -rf "$T"
+    return $rc
+}
+
 run_test() {
     local name="$1"
     shift
     echo "--- $name"
-    if "$@" >/dev/null 2>&1; then
+    local log rc
+    log=$("$@" 2>&1)
+    rc=$?
+    if [ $rc -eq 0 ]; then
         echo "    OK"
         ((PASS++))
     else
         echo "    FALHOU"
+        tail -n 5 <<<"$log" | sed 's/^/      /'
         ((FAIL++))
     fi
+}
+
+# Caso que não se aplica a este ambiente: aparece na saída e no resultado, sem
+# contar como passado.
+pula_test() {
+    echo "--- $1"
+    echo "    PULADO ($2)"
+    ((SKIP++))
 }
 
 run_test_stderr() {
@@ -851,8 +1106,8 @@ premise_d221() {
 
     # repositório: com --all-features --target all e CARGO_NET_OFFLINE=true,
     # candle-core e tokenizers aparecem; sem --all-features, não aparecem.
-    F="$REPO_ROOT/sbom-premise-probe.json"
-    tool_run "$REPO_ROOT/Cargo.toml" "$REPO_ROOT" sbom-premise-probe "--all-features --target all" \
+    F="$REPO_ROOT/$PROBE.json"
+    tool_run "$REPO_ROOT/Cargo.toml" "$REPO_ROOT" "$PROBE" "--all-features --target all" \
         || return 1
     [ -f "$F" ] || return 1
     jq -e '.components[] | select(.name == "candle-core")' "$F" >/dev/null 2>&1 \
@@ -860,7 +1115,7 @@ premise_d221() {
     jq -e '.components[] | select(.name == "tokenizers")' "$F" >/dev/null 2>&1 \
         || { rm -f "$F"; return 1; }
     rm -f "$F"
-    tool_run "$REPO_ROOT/Cargo.toml" "$REPO_ROOT" sbom-premise-probe "--target all" \
+    tool_run "$REPO_ROOT/Cargo.toml" "$REPO_ROOT" "$PROBE" "--target all" \
         || return 1
     [ -f "$F" ] || return 1
     jq -e '.components[] | select(.name == "candle-core")' "$F" >/dev/null 2>&1 \
@@ -896,7 +1151,25 @@ run_test "D2.3-6: modo de release funciona com CARGO_CYCLONEDX inexistente" d236
 run_test "D2.3-7: cada caso de falha do contrato sai 1 com o código certo" d237
 run_test "D2.3-8: out-dir com os dois arquivos, CARGO_CYCLONEDX inexistente" d238
 run_test "D2.3-9: binário pronto, dependências falham depois da ferramenta" d239
+run_test "D2.3-10: sha256sum falha ou devolve lixo -> nenhum SBOM de release" d2310
+if [ "$(id -u)" -eq 0 ]; then
+    pula_test "D2.3-11: binário sem leitura (chmod 0111)" "root lê o arquivo mesmo assim"
+else
+    run_test "D2.3-11: binário sem leitura (chmod 0111)" d2311
+fi
+run_test "D2.3-12: --release-binary e --output vazios -> bad_args" d2312
+run_test "D2.3-13: versão do pacote latent-lynx, não do primeiro do manifest" d2313
+run_test "D2.5-1: check-sbom com os SBOMs em dia" d251
+run_test "D2.5-2: T2.4 — dependência mudou sem regenerar -> o gate falha" d252
+run_test "D2.5-3: versão mudou -> os dois SBOMs acusados" d253
+run_test "D2.5-4: SBOM ausente, inválido ou editado à mão" d254
+run_test "D2.5-5: não conseguiu regenerar -> o gate falha" d255
+run_test "D2.5-6: check-sbom com argumentos errados" d256
+run_test "D2.5-7: check-all roda o check-sbom e falha com ele" d257
+run_test "D2.8-1: check-all lista todas as ferramentas ausentes do SBOM" d281
+run_test "D2.8-2: validate.py recusa documento inválido" d282
+run_test "D2.8-3: frases do A2.3-4 (test-aceitacao-doc.sh)" bash "$SCRIPT_DIR/test-aceitacao-doc.sh"
 
 echo
-echo "=== Resultado: $PASS passaram, $FAIL falharam ==="
+echo "=== Resultado: $PASS passaram, $FAIL falharam, $SKIP pulados ==="
 [ $FAIL -eq 0 ]

@@ -6,13 +6,14 @@ use clap::Parser;
 use latent_lynx::embed::{make_embedder, Embedder};
 use latent_lynx::input::{self, iter_jsonl_limited};
 use latent_lynx::store;
+use rusqlite::TransactionBehavior;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::io::{self, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use store::{fingerprint_line, DocumentUpsert, QueryHitRow};
+use store::{DocumentUpsert, QueryHitRow};
 
 pub const QUERY_CONTRACT_VERSION: &str = "1.0.0";
 pub const QUERY_KIND: &str = "lynx_query_hits";
@@ -135,16 +136,14 @@ fn run_query(cli: &Cli) -> Result<(), String> {
         cli.top_k
     );
 
-    let conn = store::open(&cli.db)?;
+    let conn = store::open_existing(&cli.db)?;
     store::check_index_fresh(
         &conn,
         embedder.name(),
         embedder.weights_sha256(),
         cli.allow_stale_index,
     )?;
-    let vector = embedder.embed(text)?;
-    let hits = store::query(&conn, &vector, cli.top_k)?;
-    let response = build_query_response(hits);
+    let response = answer_query(&conn, embedder.as_ref(), text, cli.top_k)?;
 
     let stdout = io::stdout();
     serde_json::to_writer(stdout.lock(), &response)
@@ -156,8 +155,14 @@ fn run_query(cli: &Cli) -> Result<(), String> {
     Ok(())
 }
 
-struct IndexSession {
-    fingerprint_lines: Vec<String>,
+fn answer_query(
+    conn: &rusqlite::Connection,
+    embedder: &dyn Embedder,
+    text: &str,
+    top_k: usize,
+) -> Result<QueryResponse, String> {
+    let vector = embedder.embed_query(text)?;
+    Ok(build_query_response(store::query(conn, &vector, top_k)?))
 }
 
 fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
@@ -165,51 +170,54 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
 
     eprintln!("lynx: embedder={} db={}", embedder.name(), cli.db.display());
 
-    let conn = store::open(&cli.db)?;
+    let mut conn = store::open(&cli.db)?;
+    // One transaction per run (ADR-0011): an interrupted run leaves the previous index as it
+    // was. Without the spill, a large run does not lock out a concurrent `--query`.
+    conn.pragma_update(None, "cache_spill", false)
+        .map_err(|e| format!("cache_spill: {e}"))?;
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|e| format!("begin index: {e}"))?;
 
     // Guard: check if index can be written to (before first upsert)
-    store::check_index_writable(&conn, embedder.name(), embedder.weights_sha256())?;
-
-    let mut session = IndexSession {
-        fingerprint_lines: Vec::new(),
-    };
+    store::check_index_writable(&tx, embedder.name(), embedder.weights_sha256())?;
 
     let stderr = io::stderr();
     let mut accepted = 0usize;
     let mut embedded_ok = 0usize;
 
-    match &cli.input {
-        Some(path) => {
-            let f = File::open(path).map_err(|e| format!("open input {}: {e}", path.display()))?;
-            let reader = BufReader::new(f);
-            for rec in iter_jsonl_limited(reader, stderr.lock(), cli.max_record_bytes) {
-                accepted += 1;
-                match process_one(&conn, embedder.as_ref(), &rec, &mut session) {
-                    Ok(()) => embedded_ok += 1,
-                    Err(e) => eprintln!("lynx: skip embed/store for {}: {e}", rec.path),
-                }
-            }
-        }
-        None => {
-            let stdin = io::stdin();
-            let reader = BufReader::new(stdin.lock());
-            for rec in iter_jsonl_limited(reader, stderr.lock(), cli.max_record_bytes) {
-                accepted += 1;
-                match process_one(&conn, embedder.as_ref(), &rec, &mut session) {
-                    Ok(()) => embedded_ok += 1,
-                    Err(e) => eprintln!("lynx: skip embed/store for {}: {e}", rec.path),
+    let reader: Box<dyn BufRead> = match &cli.input {
+        Some(path) => Box::new(BufReader::new(
+            File::open(path).map_err(|e| format!("open input {}: {e}", path.display()))?,
+        )),
+        None => Box::new(io::stdin().lock()),
+    };
+    let mut records = iter_jsonl_limited(reader, stderr.lock(), cli.max_record_bytes);
+    for rec in records.by_ref() {
+        accepted += 1;
+        match process_one(&tx, embedder.as_ref(), &rec) {
+            Ok(()) => embedded_ok += 1,
+            Err(e) => {
+                eprintln!("lynx: skip embed/store for {}: {e}", rec.path);
+                // Some SQLite errors (disk full, I/O) roll the whole transaction back.
+                if tx.is_autocommit() {
+                    return Err(format!("index aborted: {e}"));
                 }
             }
         }
     }
+    if let Some(e) = records.io_error() {
+        return Err(format!("read input: {e}"));
+    }
 
     if embedded_ok > 0 {
         store::write_manifest(
-            &conn,
+            &tx,
             embedder.name(),
             embedder.weights_sha256(),
-            &session.fingerprint_lines,
+            &store::fingerprint_lines(&tx)?,
         )?;
+        tx.commit().map_err(|e| format!("commit index: {e}"))?;
     }
 
     eprintln!("lynx: done accepted={accepted} stored={embedded_ok}");
@@ -220,7 +228,6 @@ fn process_one(
     conn: &rusqlite::Connection,
     embedder: &dyn Embedder,
     rec: &input::AcceptedRecord,
-    session: &mut IndexSession,
 ) -> Result<(), String> {
     let vector = embedder.embed(&rec.excerpt)?;
     let hash = excerpt_hash(&rec.excerpt);
@@ -233,11 +240,6 @@ fn process_one(
         parent_id: None,
     };
     store::upsert(conn, &doc, &vector)?;
-    session.fingerprint_lines.push(fingerprint_line(
-        &rec.path,
-        rec.source_hash.as_deref(),
-        &doc.excerpt_hash,
-    ));
     Ok(())
 }
 
@@ -296,6 +298,48 @@ mod query_output_tests {
         assert_eq!(hit["distance"], 0.25);
         assert_eq!(hit["score"], distance_to_score(0.25));
         assert_eq!(hit["locator"]["path"], "a.txt");
+    }
+}
+
+#[cfg(test)]
+mod query_role_tests {
+    use super::*;
+    use latent_lynx::embed::{mock_vector, prefixed};
+
+    /// Fake embedder with one prefix per role, like e5. `MockEmbedder` returns the same
+    /// vector for both roles, so it cannot tell `embed` from `embed_query`.
+    struct RoleEmbedder;
+
+    impl Embedder for RoleEmbedder {
+        fn name(&self) -> &'static str {
+            "role-test"
+        }
+        fn embed(&self, text: &str) -> Result<Vec<f32>, String> {
+            Ok(mock_vector(&prefixed("passage: ", text)))
+        }
+        fn embed_query(&self, text: &str) -> Result<Vec<f32>, String> {
+            Ok(mock_vector(&prefixed("query: ", text)))
+        }
+    }
+
+    #[test]
+    fn query_mode_embeds_text_with_the_query_role() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let conn = store::open(&dir.path().join("lynx.db")).expect("open");
+        for (path, stored_as) in [("as-query", "query: x"), ("as-passage", "passage: x")] {
+            let doc = DocumentUpsert {
+                path: path.into(),
+                excerpt: "x".into(),
+                excerpt_hash: excerpt_hash("x"),
+                source_hash: None,
+                chunk_index: 0,
+                parent_id: None,
+            };
+            store::upsert(&conn, &doc, &mock_vector(stored_as)).expect("upsert");
+        }
+        let response = answer_query(&conn, &RoleEmbedder, "x", 1).expect("query");
+        assert_eq!(response.hits[0].id, "as-query");
+        assert_eq!(response.hits[0].distance, 0.0);
     }
 }
 
