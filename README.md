@@ -121,7 +121,7 @@ cargo run -- --embedder mock --input fixtures/sample.jsonl --db /tmp/lynx.db
 
 `--top-k` vai até 4096, o limite do `sqlite-vec`. Acima disso, a consulta sai com 1.
 
-A indexação é atômica: se a execução cair, o índice anterior continua inteiro, e uma consulta feita durante a indexação lê o índice anterior (ADR-0011, proposto).
+A indexação é atômica: se a execução cair, o índice anterior continua inteiro, e uma consulta feita durante a indexação lê o índice anterior (ADR-0011).
 
 `--allow-stale-index` troca a recusa `stale_index` por `lynx: WARN stale_index:…` e segue (exit 0 se o KNN rodar).
 
@@ -129,7 +129,7 @@ A indexação é atômica: se a execução cair, o índice anterior continua int
 
 Quem copia `lynx.db` leva o mapa semântico dos excertos **e o texto** (`documents.excerpt`), mais o vetor. O MiniLM não redige. Redação acontece antes, no Keen Platypus, no Quati ou no Boar — não neste binário. O `open` cria o arquivo com o umask do processo; o Lynx não aperta permissão. Não commitar o db (`.gitignore` já cobre `*.db` / `*.sqlite`). Trate o arquivo como dado sensível no disco.
 
-`path`/`id` é um identificador opaco, devolvido como veio: pode ser absoluto ou ter `..`. O Lynx nunca abre esse caminho. Quem consome o `--query` confere o valor antes de usá-lo para abrir um arquivo (ADR-0012, proposto).
+`path`/`id` é um identificador opaco, devolvido como veio: pode ser absoluto ou ter `..`. O Lynx nunca abre esse caminho. Quem consome o `--query` confere o valor antes de usá-lo para abrir um arquivo (ADR-0012).
 
 ## Gate local
 

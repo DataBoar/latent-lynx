@@ -69,7 +69,7 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 
 ### Épico de robustez (2026-12-30, antes da M6)
 *Pedido do operador no chat: juntar numa PR só o que havia de mais grave em qualidade, confiabilidade, segurança e SDKs.*
-- `--query` com o prefixo certo do e5 (B1 do PR #61); indexação atômica e consulta que não escreve (ADR-0011, proposto); limites de `path`/`id` (#83; ADR-0012, proposto); `rusqlite` 0.44.
+- `--query` com o prefixo certo do e5 (B1 do PR #61); indexação atômica e consulta que não escreve (ADR-0011); limites de `path`/`id` (#83; ADR-0012); `rusqlite` 0.44.
 - **M1.5** Aceitação da M1.1 mais forte e testes de `check_index_fresh`. *(issue #59)*
 - **M2.5** e **M2.8**, na lista da M2, e o B1 do PR #70 (SBOM de release sem digest).
 - A sequência com os consumidores está em `docs/PLAN_BESTIAIS_INTEGRATION.md`. Pe, Pf e a premissa do selo da M3.3 continuam com o operador.
