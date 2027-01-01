@@ -34,6 +34,13 @@ A Release publica só o binário compilado com `--features candle`, que faz busc
 | `src/store.rs` | SQLite + `sqlite-vec`: esquema, migração, `upsert`, abertura sem criar o arquivo para a consulta (ADR-0011), manifesto do índice, recusa de índice desatualizado na consulta e de outro modelo na indexação (ADR-0008), KNN | `input::EMBEDDING_DIM` |
 | `src/lib.rs` | só expõe os módulos para os testes de integração | |
 
+Propostos no desenho da M6.1 (ADR-0013, proposto), ainda sem código:
+
+| Módulo | Responsabilidade | Pode usar |
+|---|---|---|
+| `src/context.rs` (#75) | montar o envelope `lynx_context_hits` 2.0.0; não abre o banco | tipos de `store` e de `budget` |
+| `src/budget.rs` (#74) | contagem por perfil fixado e seleção sob limite; função pura sobre custos | nenhum módulo interno |
+
 Regras:
 - **`main.rs` é o único que decide o código de saída** e o único que escreve no stdout. O stdout no modo query é só o envelope JSON. Nenhum log vai para o stdout.
 - A biblioteca devolve `Result<_, String>`. Ela pode avisar no stderr com o prefixo `lynx:` (como `input` faz nos `skip` e `store` no `WARN stale_index`), mas nunca encerra o processo (`process::exit`) nem entra em pânico por causa de uma entrada ruim (ADR-0001).

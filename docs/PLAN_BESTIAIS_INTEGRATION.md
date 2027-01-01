@@ -71,7 +71,7 @@ Nenhuma destas falhas pede afrouxar o Lynx. Ele falha fechado como o README desc
 
 1. KP: Q1, Q2 e Q3 na mesma frente. Gate: teste com o binário real da v0.1.0 que falha antes e indexa depois.
 2. Crow: Q4. Gate: teste com o envelope `1.0.0` real e com uma versão desconhecida, que tem de ser recusada.
-3. Lynx: decidir a #83 e a Pe/Pf (abaixo), porque as duas mudam contrato ou régua.
+3. Lynx: decidir a Pe/Pf (abaixo), porque muda a régua. A #83 foi decidida em 2027-01-01 (ADR-0012).
 
 Não depende da M6. Cada consumidor muda no próprio repositório.
 
@@ -79,14 +79,14 @@ Não depende da M6. Cada consumidor muda no próprio repositório.
 
 | Ordem | Issue | Depende de | Gate de saída |
 |---|---|---|---|
-| 1 | #73 desenho e ADR | decisão da #83 | desenho aprovado; fixture do `1.0.0` intacta |
+| 1 | #73 desenho e ADR (`docs/desenho/M6.1.md`, ADR-0013 proposto) | decisão da #83 (ADR-0012, aceito) | desenho aprovado; fixture do `1.0.0` intacta |
 | 2 | #75 filtros e namespaces | #73 | dois projetos não cruzam; filtro ausente não amplia o escopo |
 | 2 | #74 contagem de tokens | #73 | limite rígido; estimativa marcada como estimativa |
 | 3 | #82 "já vimos isso?" | #73, #75 | limiar explícito; responde "nada parecido" |
 | 3 | #76 lexical e híbrido | régua válida (Pe) | só implementa se a medição justificar |
 | 3 | #77 incrementalidade | #73 | manifesto continua falhando fechado |
 
-O filtro da #75 vale antes ou durante o KNN. Falta conferir o que a versão fixada do `sqlite-vec` suporta.
+O filtro da #75 vale antes ou durante o KNN. No `sqlite-vec` 0.1.9 fixado, o filtro por subconsulta vale antes do corte (premissa testada em `docs/desenho/M6.1.md`).
 
 ### M7: qualidade e limites
 
@@ -128,8 +128,9 @@ Gate: dois fluxos reais verdes. Sem eles, registrar a limitação e não anuncia
 | ADRs 0004, 0005, 0007 e 0008 | os quatro estão `Proposed`, e o código já os segue | ratificar ou apontar o que muda |
 | **Pe**: suíte v2 ou aceite escrito da v1 | em aberto no `docs/plano.md` | v2, a mesma recomendação do PM |
 | **Pf**: textos do corpus que citam o T14 | em aberto; suposição do PM é que saem | retirar na v2, sem editar a v1 congelada |
-| **#83**: política de `path` | em aberto | ver abaixo |
+| **#83**: política de `path` | decidida em 2027-01-01 (ADR-0012) | ver abaixo |
 | Escopo da #25 e da #43 | premissa contestada pela tidy-tortoise#35 | tirar o selo da M3 |
+| ADR-0013: contrato de contexto 2.0.0 | proposto em 2027-01-01 | aceitar antes da #75 e da #74 |
 | KP#270: ligar o Lynx nos Stages 4 e 5 | opção B (adiar) decidida em 2026-10-10 | manter até o gatilho |
 
 **Sobre a #83.** A remediação sugerida rejeitaria consumidores reais. O Crow grava caminho absoluto, e o prefixo `hash:caminho` proposto na KP#333 usa `:`, fora da lista de caracteres sugerida. Recomendação: declarar `path` como identificador opaco, limitar o tamanho, recusar caracteres de controle e deixar para o consumidor a checagem antes de abrir arquivo. Recusar `..` ou caminho absoluto exige migrar o Crow antes.

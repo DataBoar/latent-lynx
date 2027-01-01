@@ -1,0 +1,27 @@
+{
+  "contract_version": "2.0.0",
+  "kind": "lynx_context_hits",
+  "index": {
+    "namespace": "exemplo",
+    "embed_model": "mock-sha256-384",
+    "embed_weights_sha256": null,
+    "chunk_strategy": "whole-excerpt-v1",
+    "source_fingerprint": "c0fc3c713f09a43384ac08f7d91fca430dcbc6466fff9284ce4571bdc2c8f9f9",
+    "built_at_utc": "2027-01-01T00:00:00.000Z"
+  },
+  "filters": {
+    "corpus": "docs",
+    "source": null,
+    "path_prefix": null
+  },
+  "top_k": 3,
+  "budget": null,
+  "selection": {
+    "strategy": "all",
+    "truncation": "none",
+    "considered": 0,
+    "selected": 0
+  },
+  "hits": [],
+  "rejected": []
+}

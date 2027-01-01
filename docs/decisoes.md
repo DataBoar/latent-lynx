@@ -26,6 +26,7 @@ Regras do registro (ADR-0002):
 | [ADR-0010](adr/ADR-0010-runtime-sbom-and-release-digest.md) | SBOM do binário: identidade do executável, versionado sem digest, cópia de release com digest | 2026-12-18 | Accepted em 2026-12-18 | operador, no chat (inclusive a leitura do T2.2) |
 | [ADR-0011](adr/ADR-0011-atomic-index-run-and-non-writing-query.md) | Indexação atômica e consulta que não escreve | 2026-12-30 | Accepted | operador, no chat, 2027-01-01 |
 | [ADR-0012](adr/ADR-0012-path-is-an-opaque-identifier.md) | `path`/`id` é identificador opaco, com limite de tamanho e sem caractere de controle | 2026-12-30 | Accepted | operador, no chat, 2027-01-01 |
+| [ADR-0013](adr/ADR-0013-scoped-context-contract.md) | Contrato de contexto 2.0.0, um namespace por índice e orçamento guloso por rank | 2027-01-01 | Proposed | Jcode (agente); falta a ratificação do operador |
 
 ## Resumos
 
@@ -164,3 +165,9 @@ Regras do registro (ADR-0002):
 - **Contexto:** a issue #83 pede validar o `path`, que volta ao consumidor como veio. Recusar `..`, caminho absoluto ou `:` quebraria consumidores reais.
 - **Decisão:** no máximo 4096 bytes e nenhum caractere de controle; o resto é aceito e devolvido igual. Quem abre arquivo a partir do `path` confere antes.
 - **Consequências:** o risco de path traversal continua do lado do consumidor, agora documentado.
+
+### ADR-0013: Contrato de contexto 2.0.0
+- **Data:** 2027-01-01 · **Status:** Proposed · **Quem decidiu:** Jcode (agente), no desenho da M6.1 (#73), a pedido do operador; falta a ratificação.
+- **Contexto:** a M6 pede recuperação com orçamento, escopo e procedência, sem mudar o `1.0.0` que o keen-platypus lê.
+- **Decisão:** contrato novo só por flag; um namespace por índice, dado pelo operador; filtros antes do corte; ordem total por distância, `path` e `chunk_index`; orçamento como limite rígido, em bytes ou em tokens de um perfil fixado; seleção gulosa por rank, sem truncar.
+- **Consequências:** busca em dois projetos são duas chamadas; um índice sem namespace precisa ser refeito para servir o `2.0.0`; a varredura exata é mais lenta que o KNN e precisa ser medida; a soma contada não é o tamanho do prompt final.
