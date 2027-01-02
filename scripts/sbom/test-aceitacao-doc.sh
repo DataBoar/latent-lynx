@@ -58,6 +58,7 @@ caso PASSOU 'contêiner' 'O atestado fica para a M2.4.'
 # A negação vale para a oração dela, não para a linha inteira.
 caso FALHOU 'contêiner' 'O build é atestado, sem custo extra.'
 caso FALHOU 'contêiner' 'O build é atestado (sem custo extra).'
+caso FALHOU 'contêiner' 'O build é atestado sem custo extra.'
 caso FALHOU 'contêiner' 'O build não muda. O binário é atestado.'
 caso FALHOU 'contêiner' 'O build não muda; o binário é atestado.'
 caso FALHOU 'contêiner' 'O build é atestado — sem custo extra.'

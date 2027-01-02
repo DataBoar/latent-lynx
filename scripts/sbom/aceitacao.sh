@@ -276,7 +276,7 @@ a2_3_3() {
 
 # Mecânico: as partes exigidas estão lá, e toda oração que fala em atestado é uma
 # negação ou remete ao futuro. A oração é o trecho entre pontuações: um "sem" ou "não"
-# do outro lado de uma vírgula não conta. O ponto de "M2.4" não separa. O sentido do
+# do outro lado de uma vírgula não conta, nem um "sem" depois do termo. O ponto de "M2.4" não separa. O sentido do
 # texto o revisor confere lendo.
 a2_3_4() {
     local doc=docs/ops/SBOM.md termo
@@ -286,7 +286,7 @@ a2_3_4() {
         grep -qiE "$termo" "$doc" || { erro "$doc não cita '$termo'"; return 1; }
     done
     if sed -E 's/[,;:()!?]|\.([^[:alnum:]]|$)|—|–| - /\n/g' "$doc" |
-        grep -iE 'attest|(\b|_)atest' | grep -viE 'n(ã|Ã)o|nem |sem |ainda|futur|M2\.4'; then
+        grep -iE 'attest|(\b|_)atest' | grep -viE 'n(ã|Ã)o|nem |sem .*atest|sem .*attest|ainda|futur|M2\.4'; then
         erro "as orações acima falam em atestado sem negar"
     fi
 }
