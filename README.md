@@ -58,6 +58,8 @@ embeda e recupera localmente, offline, com pesos pinados e verificados; retrieve
 
 **Regra aplicada:** nenhum candidato passou. O e5 atinge +0,275 em pt-pt e +0,115 em en-pt (passa), mantém en-en (0,000 ≥ −0,05), mas falha q021 no rank 6 (top 3 exigido) — investigado na issue #60. O L12 falha en-en mrr (−0,151) e q001 (rank 4) e q021 (rank 5) fora do top 3. Como nenhum elegível existe, `escolhido: null`; o padrão L6 continua e a documentação recomenda o e5 para pt-BR.
 
+**Números da v1 em revisão (#88):** em `en-pt`, a suíte conta como erro achar a tradução do alvo. Contando a tradução como certa, o L6 vai a 0,731 e o e5 a 0,788, e o ganho do e5 cai para +0,057, abaixo do exigido. Em `pt-pt`, o e5 continua à frente, mas quase toda consulta repete palavras do alvo. Trate a recomendação do e5 como provisória até a suíte versão 2 ([desenho](docs/desenho/M5.3.md)).
+
 **Truncamento e pooling não verificados contra `modules.json` oficial:** o truncamento explícito (128 tokens L6/L12, 512 e5) e o mean-pooling L2 não foram conferidos contra a configuração oficial do `modules.json` do `sentence-transformers`. O operador deve validar antes de usar em produção.
 
 ### Binário da Release

@@ -52,4 +52,4 @@ A #75 vem antes da #74 porque o envelope e a ordem total nascem nela. A issue #7
 ## Decisões do operador
 
 1. ADR-0013, com um namespace por índice: **aceito** em 2027-01-01.
-2. **Em aberto:** na #74, o primeiro tokenizer-alvo. Depende de qual modelo o TSP vai usar e de o tokenizer dele ser público e ter licença compatível.
+2. Na #74, nenhum tokenizer-alvo por ora: o orçamento fica em `utf8-bytes` (2027-01-02). Retomar quando a TSP#61 escolher o primeiro harness e o modelo, se o tokenizer dele for público e tiver licença compatível.

@@ -57,6 +57,8 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 - **M5.1** Suíte de retrieval (pt-BR e en, recall@k e MRR) com o baseline do MiniLM-L6; candidato multilíngue de 384 dim (`paraphrase-multilingual-MiniLM-L12-v2` ou `multilingual-e5-small`) carregado pelo `candle`; id e hash do modelo gravados no DB, falha fechada em `--query` com outro modelo; README e `models/README.md` atualizados. *(issue #56)*
 
 - **M5.2** Investigar a q021 da suíte de retrieval (e5-small em 6º), sem mudar a régua congelada da M5.1. *(issue #60; não trava a M5.1)*
+  Diagnóstico em 2027-01-02: defeito da suíte, não do modelo. O alvo tem uma tradução no corpus, que ficou em 1º e conta como erro.
+- **M5.3** Suíte de retrieval versão 2, no lugar da v1. Desenho em `docs/desenho/M5.3.md`. *(issue #88; destrava a #76)*
 
 ### M2: SBOMs e procedência (issue #21)
 - **M2.1** Aceitar o ADR-0003 (decisão do usuário). *(depende de P2)*
@@ -79,7 +81,7 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 - **M6.1** Contrato 2.0.0, plano, ADR-0013 e exemplos conferidos por teste. *(issue #73)*
 - **M6.3** Namespace, filtros, procedência e esquema 2 do índice. *(issue #75; depende de M6.1)*
 - **M6.2** Orçamento e seleção em bytes; falta a contagem em tokens. *(issue #74; depende da M6.3)*
-- **Pg (M6.2):** qual é o primeiro tokenizer-alvo? **Em aberto.** Precisa ser público, com licença compatível, e ser o do modelo que o TSP vai usar.
+- **Pg (M6.2):** qual é o primeiro tokenizer-alvo? **Resposta:** nenhum por ora; o orçamento fica em bytes (operador, no chat, 2027-01-02). Retomar quando a TSP#61 escolher o primeiro harness e o modelo.
 
 ### M3: ingest do finding-set e digest Tortoise (issue #25)
 - **M3.1** `docs/PLAN_FINDING_SET_INGEST.md` e o desenho do contrato finding-set→JSONL, alinhado com o KP#321 e com o reaproveitamento do `ConvertTo-LynxJsonl.ps1`. *(R10, R13; depende de P3)*
@@ -144,5 +146,5 @@ Neste projeto, o "cliente" é o próprio operador (usuário).
 - **Pc (M5.1):** de onde vêm as notas da 2ª fatia? **Resposta:** NÃO usar notas privadas do operador (vault ou memória): o repo é público e a suíte vai junto. A 2ª fatia usa texto pt-BR já público (ex.: os `*.pt_BR.md` de DataBoar/data-boar e FabioLeitao/hitl-review-graph), com atribuição e licença conferidas, ou texto sintético escrito para a suíte (pelo usuário, via Owl, 2026-12-08). *Revisados: M5.1 (2ª fatia versionável, sem variável de caminho privado; a regra de escolha não muda).*
 - **Pb (M5.1):** limiares da regra de escolha. **Suposição:** +0,10 de MRR em pt-BR e no máximo −0,05 em inglês; mudam só antes da medição.
 - **Pd (M5.1):** nenhum candidato passou na regra de escolha (e5-small reprovado só pela q021 em 6º). **Resposta:** opção 1: fechar a M5.1 sem trocar o modelo padrão; e5 disponível por `--model-dir`; o README diz com clareza "para pt-BR, use o e5", com a tabela medida (pt-pt, en-pt, en-en, RAM), sem chamar de exceção e sem mudar a regra depois da medição; investigar a q021 na M5.2 (#60). Antes do PR, `lint-here` com saída 0 sem afrouxar a regra; registrar como lacuna conhecida o truncamento acima de 128/512 tokens e o pooling não conferidos contra o `modules.json` oficial (pelo usuário, via Owl, 2026-12-08). *Revisados: M5.1 (passos 6 e 7), M5.2 criada.*
-- **Pe (M5.1):** o parecer cego de fb8c466 (PR #61) mostrou que as consultas marcadas `issue-56` (q001, q021, q022, q023) não são as 4 da #56 e que o corpus não cumpre a regra de paráfrase. A medição e a decisão Pd partem disso. **Em aberto:** suíte versão 2 (4 consultas reais, corpus sintético conforme, regra refixada antes de medir) ou aceite escrito da v1 como régua interna. **Recomendação do PM:** v2. *Dependem: M5.1 (PR #61), M5.2 (#60), Pd.*
-- **Pf (M5.1):** 16 textos do corpus citam o T14, máquina, chaves e backup, num repo que pode virar público. **Em aberto:** podem ficar? **Suposição:** não; saem em qualquer caminho.
+- **Pe (M5.1):** o parecer cego de fb8c466 (PR #61) mostrou que as consultas marcadas `issue-56` (q001, q021, q022, q023) não são as 4 da #56 e que o corpus não cumpre a regra de paráfrase. A medição e a decisão Pd partem disso. **Resposta:** suíte versão 2 (operador, no chat, 2027-01-02), desenhada na M5.3 (#88). *Dependem: M5.1 (PR #61), M5.2 (#60), Pd.*
+- **Pf (M5.1):** 16 textos do corpus citam o T14, máquina, chaves e backup, num repo que pode virar público. **Em aberto:** podem ficar? **Suposição:** não; saem com a troca dos arquivos na M5.3.
