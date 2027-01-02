@@ -14,7 +14,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **Read error in the middle of the input:** it is now fatal (`read input: …`, exit 1, nothing stored). Before, the truncated index was reported as complete.
 - **`source_fingerprint`** covers the whole index, not only the records of the last run.
 - **`--query` on a missing `--db`** no longer creates the file. Message and exit code do not change.
+- **`generate-sbom.sh`** refuses a local path left in the SBOM in percent-encoded form, an empty `--out-dir`, and a `../` that crosses a symlink.
 - **`generate-sbom.sh --release-binary`** fails when the binary cannot be hashed. Before, it wrote an SBOM without the digest and exited 0.
+
+### Changed
+
+- Index schema 2: new nullable columns only. Indexing upgrades an older index in place; querying never changes it. Contract 1.0.0 output does not change.
+- A JSONL field with the wrong type is still skipped, but the message no longer quotes its value, which may be personal data.
 
 ### Dependencies
 
@@ -28,6 +34,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Added
 
+- **Contract 2.0.0 (`lynx_context_hits`)**, opt-in with `--contract 2.0.0`: one namespace per index, filters (`--corpus`, `--source`, `--path-prefix`), provenance, reproducible order and a hard budget in UTF-8 bytes (ADR-0013). Token budgets are refused until a counting profile is pinned.
 - **Model registry** (`KNOWN_MODELS`): three bundles pinned by `model.safetensors` SHA-256 — `candle-minilm-l6-v2`, `candle-paraphrase-multilingual-minilm-l12-v2`, `candle-multilingual-e5-small`. Tokenizer and config hashes also pinned.
 - **Embedder loading** (`CandleEmbedder::load`): 5-step verification — directory exists, three files present, weights SHA-256 in registry, tokenizer/config hashes match, then load with explicit truncation (`max_tokens` per model).
 - **Prefixes per model**: e5 uses `query: ` for `--query` and `passage: ` for indexing; L6 and L12 use no prefixes.

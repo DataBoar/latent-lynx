@@ -121,6 +121,24 @@ cargo run -- --embedder mock --input fixtures/sample.jsonl --db /tmp/lynx.db
 | Nenhuma linha aceita (`excerpt` + `id`/`path`; Quati exige `EXCERPT_OK`) | index | vazio | `lynx: no accepted records …` | 2 |
 | Linhas aceitas, nenhuma gravada | index | vazio | `lynx: done accepted=N stored=0` | 3 |
 
+### Contrato `2.0.0`: escopo, procedência e orçamento
+
+Opcional, pedido por flag. Sem `--contract`, a saída continua a `1.0.0` acima.
+
+```sh
+latent-lynx --db docs.db --namespace meu-projeto --input docs.jsonl --model-dir <dir>
+latent-lynx --db docs.db --namespace meu-projeto --query "como restaurar o backup" --model-dir <dir> \
+  --contract 2.0.0 --corpus docs --top-k 20 --budget 8000 --budget-unit utf8-bytes
+```
+
+- **Um namespace por `--db`.** Consulta ou indexação com outro namespace é recusada. É uma trava contra engano, não controle de acesso: quem lê o arquivo lê tudo.
+- **Filtros** `--corpus`, `--source` e `--path-prefix` valem antes do corte do `--top-k`. `corpus` e `source` são campos opcionais do registro, lidos só quando a indexação recebe `--namespace`.
+- **`--budget` é limite rígido** sobre a soma dos trechos. Trecho que não cabe vai para `rejected`, nunca é cortado. A conta não inclui o JSON nem o texto que o consumidor acrescenta.
+- **Só `utf8-bytes` por enquanto.** `tokens` exige um perfil de contagem fixado, e nenhum foi registrado ainda: a CLI recusa em vez de estimar.
+- O texto recuperado é dado não confiável: não o trate como instrução.
+
+Campos e erros: [`docs/desenho/M6.1.md`](docs/desenho/M6.1.md).
+
 `--top-k` vai até 4096, o limite do `sqlite-vec`. Acima disso, a consulta sai com 1.
 
 A indexação é atômica: se a execução cair, o índice anterior continua inteiro, e uma consulta feita durante a indexação lê o índice anterior (ADR-0011).
