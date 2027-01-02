@@ -341,6 +341,7 @@ pub fn run_executor(
             source_hash: None,
             chunk_index: 0,
             parent_id: None,
+            ..Default::default()
         };
         upsert(&conn, &doc, &vector).unwrap_or_else(|e| panic!("upsert {}: {e}", rec.id));
     }
@@ -358,7 +359,7 @@ pub fn run_executor(
             format!("{}\t\t{}", rec.id, excerpt_hash)
         })
         .collect();
-    latent_lynx::store::write_manifest(&conn, embed_model, weights_sha, &fingerprint_lines)
+    latent_lynx::store::write_manifest(&conn, None, embed_model, weights_sha, &fingerprint_lines)
         .unwrap_or_else(|e| panic!("write_manifest: {e}"));
 
     // Run queries: use embed_query (query mode, applies query_prefix per model registry)

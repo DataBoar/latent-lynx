@@ -180,12 +180,12 @@ fn index_from_a_newer_schema_is_refused_in_both_modes() {
     assert_eq!(index(&db, record).status.code(), Some(0));
     Connection::open(&db)
         .expect("open db")
-        .execute("UPDATE index_manifest SET schema_version = 2", [])
+        .execute("UPDATE index_manifest SET schema_version = 3", [])
         .expect("bump schema");
     for out in [query(&db, "a"), index(&db, record)] {
         assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
         assert!(
-            stderr(&out).contains("lynx: fatal: index_schema_unsupported: index=2 supported=1"),
+            stderr(&out).contains("lynx: fatal: index_schema_unsupported: index=3 supported=2"),
             "{}",
             stderr(&out)
         );

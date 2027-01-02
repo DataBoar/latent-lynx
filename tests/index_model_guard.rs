@@ -65,9 +65,17 @@ fn d5_1_13_check_index_writable_five_cases() {
             source_hash: None,
             chunk_index: 0,
             parent_id: None,
+            ..Default::default()
         };
         upsert(&conn, &doc, &emb).unwrap();
-        write_manifest(&conn, "model-a", Some("sha-a"), &["doc1\t\tsha1".into()]).unwrap();
+        write_manifest(
+            &conn,
+            None,
+            "model-a",
+            Some("sha-a"),
+            &["doc1\t\tsha1".into()],
+        )
+        .unwrap();
     }
     let res = check_index_writable(&conn, "model-a", Some("sha-a"));
     assert!(res.is_ok(), "case 2: expected Ok, got {:?}", res);
@@ -94,9 +102,17 @@ fn d5_1_13_check_index_writable_five_cases() {
         source_hash: None,
         chunk_index: 0,
         parent_id: None,
+        ..Default::default()
     };
     upsert(&conn, &doc, &emb).unwrap();
-    write_manifest(&conn, "model-a", Some("sha-a"), &["doc1\t\tsha1".into()]).unwrap();
+    write_manifest(
+        &conn,
+        None,
+        "model-a",
+        Some("sha-a"),
+        &["doc1\t\tsha1".into()],
+    )
+    .unwrap();
     let res = check_index_writable(&conn, "model-b", Some("sha-b"));
     assert!(res.is_err(), "case 4: expected Err");
     let err = res.unwrap_err();
@@ -116,9 +132,17 @@ fn d5_1_13_check_index_writable_five_cases() {
         source_hash: None,
         chunk_index: 0,
         parent_id: None,
+        ..Default::default()
     };
     upsert(&conn, &doc, &emb).unwrap();
-    write_manifest(&conn, "model-a", Some("sha-a"), &["doc1\t\tsha1".into()]).unwrap();
+    write_manifest(
+        &conn,
+        None,
+        "model-a",
+        Some("sha-a"),
+        &["doc1\t\tsha1".into()],
+    )
+    .unwrap();
     let res = check_index_writable(&conn, "model-a", Some("sha-b"));
     assert!(res.is_err(), "case 5: expected Err");
     let err = res.unwrap_err();
@@ -138,6 +162,7 @@ fn d5_1_13_check_index_writable_five_cases() {
         source_hash: None,
         chunk_index: 0,
         parent_id: None,
+        ..Default::default()
     };
     upsert(&conn, &doc, &emb).unwrap();
     // No write_manifest called
@@ -170,9 +195,17 @@ fn d5_1_14_check_index_fresh_compat_and_reject() {
         source_hash: None,
         chunk_index: 0,
         parent_id: None,
+        ..Default::default()
     };
     upsert(&conn, &doc, &emb).unwrap();
-    write_manifest(&conn, "candle-minilm-l6-v2", None, &["doc1\t\tsha1".into()]).unwrap();
+    write_manifest(
+        &conn,
+        None,
+        "candle-minilm-l6-v2",
+        None,
+        &["doc1\t\tsha1".into()],
+    )
+    .unwrap();
     let res = check_index_fresh(&conn, "candle-minilm-l6-v2", Some("sha-do-l6"), false);
     assert!(res.is_ok(), "case 1: expected Ok, got {:?}", res);
 
@@ -187,10 +220,12 @@ fn d5_1_14_check_index_fresh_compat_and_reject() {
         source_hash: None,
         chunk_index: 0,
         parent_id: None,
+        ..Default::default()
     };
     upsert(&conn, &doc, &emb).unwrap();
     write_manifest(
         &conn,
+        None,
         "candle-minilm-l6-v2",
         Some("hash-A"),
         &["doc1\t\tsha1".into()],
@@ -232,10 +267,12 @@ fn d5_1_15_binary_embedder_mismatch() {
         source_hash: None,
         chunk_index: 0,
         parent_id: None,
+        ..Default::default()
     };
     upsert(&conn, &doc, &emb).unwrap();
     write_manifest(
         &conn,
+        None,
         "candle-minilm-l6-v2",
         Some("sha-do-l6"),
         &["doc1\t\tsha1".into()],
@@ -313,6 +350,7 @@ fn d5_1_16_binary_no_manifest_and_reindex() {
         source_hash: None,
         chunk_index: 0,
         parent_id: None,
+        ..Default::default()
     };
     upsert(&conn, &doc1, &emb).unwrap();
 
@@ -323,6 +361,7 @@ fn d5_1_16_binary_no_manifest_and_reindex() {
         source_hash: None,
         chunk_index: 0,
         parent_id: None,
+        ..Default::default()
     };
     upsert(&conn, &doc2, &emb).unwrap();
 

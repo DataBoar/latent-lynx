@@ -64,6 +64,8 @@ pub fn evaluate_line(line: QuatiFileLine) -> LineOutcome {
         path,
         excerpt,
         source_hash: line.hash,
+        corpus: None,
+        source: None,
     })
 }
 
