@@ -71,7 +71,7 @@ Nenhuma destas falhas pede afrouxar o Lynx. Ele falha fechado como o README desc
 
 1. KP: Q1, Q2 e Q3 na mesma frente. Gate: teste com o binário real da v0.1.0 que falha antes e indexa depois.
 2. Crow: Q4. Gate: teste com o envelope `1.0.0` real e com uma versão desconhecida, que tem de ser recusada.
-3. Lynx: suíte v2 (Pe decidida; #88), porque muda a régua. A #83 foi decidida em 2027-01-01 (ADR-0012).
+3. Lynx: suíte v2 (#88), feita e medida em 2027-01-02: nenhum candidato passou. A #83 foi decidida em 2027-01-01 (ADR-0012).
 
 Não depende da M6. Cada consumidor muda no próprio repositório.
 
@@ -90,7 +90,7 @@ O filtro da #75 vale antes ou durante o KNN. No `sqlite-vec` 0.1.9 fixado, o fil
 
 ### M7: qualidade e limites
 
-- Pré-requisito: a suíte v2 (#88). A #60 e a recomendação do e5 partem da suíte v1, que o parecer do PR #61 contestou (B2 e B3).
+- Pré-requisito: a suíte v2 (#88), já medida. Nenhum modelo serve para os dois idiomas, e a recomendação do e5 foi retirada.
 - Medir latência, RAM e tamanho de corpus antes de publicar limites. Hoje o benchmark de CPU é um *smoke* de 3 textos.
 - Arrumar o rastreio: #78 e #81 estão abertas com o mesmo escopo, e a #79 já fechou. A #80 aponta para #78/#79; falta declarar a épica canônica.
 
@@ -126,8 +126,8 @@ Gate: dois fluxos reais verdes. Sem eles, registrar a limitação e não anuncia
 | Decisão | Situação | Recomendação |
 |---|---|---|
 | ADRs 0004, 0005, 0007 e 0008 | os quatro estão `Proposed`, e o código já os segue | ratificar ou apontar o que muda |
-| **Pe**: suíte v2 ou aceite escrito da v1 | v2, decidida em 2027-01-02 | desenho em `docs/desenho/M5.3.md` (#88) |
-| **Pf**: textos do corpus que citam o T14 | em aberto; suposição do PM é que saem | retirar na v2, sem editar a v1 congelada |
+| **Pe**: suíte v2 ou aceite escrito da v1 | v2, decidida e medida em 2027-01-02 | desenho em `docs/desenho/M5.3.md` (#88) |
+| **Pf**: textos do corpus que citam o T14 | retirados na v2 | histórico não reescrito |
 | **#83**: política de `path` | decidida em 2027-01-01 (ADR-0012) | ver abaixo |
 | Escopo da #25 e da #43 | premissa contestada pela tidy-tortoise#35 | tirar o selo da M3 |
 | ADR-0013: contrato de contexto 2.0.0 | aceito em 2027-01-01 | orçamento em bytes por ora; tokens esperam a TSP#61 (#74) |
