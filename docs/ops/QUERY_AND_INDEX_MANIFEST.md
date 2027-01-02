@@ -26,7 +26,7 @@ Version **1.0.0** (`kind: lynx_query_hits`):
 
 ## Index manifest (`index_manifest` table)
 
-Written at the end of a successful index run (`stored > 0`), in the same transaction as the documents and vectors (ADR-0011, proposed):
+Written at the end of a successful index run (`stored > 0`), in the same transaction as the documents and vectors (ADR-0011):
 
 | Field | Meaning |
 |-------|---------|

@@ -1,13 +1,14 @@
 # ADR-0011: Atomic index run, and a query that never writes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date (UTC):** 2026-12-30
 - **Authors:** Jcode (agent), at the operator's request
-- **Deciders:** awaits the operator's ratification
+- **Deciders:** the operator (chat, 2027-01-01)
 
 ## Status history
 
 - **2026-12-30:** Proposed, with the implementation in the same PR so the operator can judge both.
+- **2027-01-01:** Accepted by the operator.
 
 ## Context
 

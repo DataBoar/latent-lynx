@@ -112,6 +112,8 @@ cargo run -- --embedder mock --input fixtures/sample.jsonl --db /tmp/lynx.db
 | `path`/`id` com mais de 4096 bytes ou com caractere de controle | index | vazio | `lynx: skip (path/id too long)` ou `lynx: skip (control character in path/id)`. A linha é pulada | 2 se nenhuma linha foi aceita; 0 se outra linha gravou |
 | Diretório de `--db` não existe | `--query` ou index | vazio | `lynx: fatal: open db: …` | 1 |
 | Embedder ou hash de pesos diverge do manifesto | `--query` | vazio | `lynx: fatal: stale_index:embedder_mismatch:…` ou `stale_index:weights_sha256_mismatch:…` | 1 |
+| Indexar num `--db` criado com outro embedder ou outros pesos | index | vazio | `lynx: fatal: index_model_mismatch:embedder: …` ou `index_model_mismatch:weights_sha256: …` (use um `--db` novo) | 1 |
+| Indexar num `--db` que tem vetores e não tem manifesto | index | vazio | `lynx: fatal: index_model_unknown: …` (use um `--db` novo) | 1 |
 | Build sem feature `candle`, `--embedder` ausente ou `candle` | index ou `--query` | vazio | `lynx: fatal: embedder=candle requires building with \`--features candle\` (see models/README.md)` | 1 |
 | Build com feature `candle`, `--embedder` ausente ou `candle`, sem `--model-dir` | index ou `--query` | vazio | `lynx: fatal: embedder=candle requires --model-dir (air-gap: no silent download)` | 1 |
 | `--embedder` vazio ou valor desconhecido | index ou `--query` | vazio | `lynx: fatal: unknown embedder '<valor>' (use mock|candle)` | 1 |
@@ -121,7 +123,7 @@ cargo run -- --embedder mock --input fixtures/sample.jsonl --db /tmp/lynx.db
 
 `--top-k` vai até 4096, o limite do `sqlite-vec`. Acima disso, a consulta sai com 1.
 
-A indexação é atômica: se a execução cair, o índice anterior continua inteiro, e uma consulta feita durante a indexação lê o índice anterior (ADR-0011, proposto).
+A indexação é atômica: se a execução cair, o índice anterior continua inteiro, e uma consulta feita durante a indexação lê o índice anterior (ADR-0011).
 
 `--allow-stale-index` troca a recusa `stale_index` por `lynx: WARN stale_index:…` e segue (exit 0 se o KNN rodar).
 
@@ -129,7 +131,7 @@ A indexação é atômica: se a execução cair, o índice anterior continua int
 
 Quem copia `lynx.db` leva o mapa semântico dos excertos **e o texto** (`documents.excerpt`), mais o vetor. O MiniLM não redige. Redação acontece antes, no Keen Platypus, no Quati ou no Boar — não neste binário. O `open` cria o arquivo com o umask do processo; o Lynx não aperta permissão. Não commitar o db (`.gitignore` já cobre `*.db` / `*.sqlite`). Trate o arquivo como dado sensível no disco.
 
-`path`/`id` é um identificador opaco, devolvido como veio: pode ser absoluto ou ter `..`. O Lynx nunca abre esse caminho. Quem consome o `--query` confere o valor antes de usá-lo para abrir um arquivo (ADR-0012, proposto).
+`path`/`id` é um identificador opaco, devolvido como veio: pode ser absoluto ou ter `..`. O Lynx nunca abre esse caminho. Quem consome o `--query` confere o valor antes de usá-lo para abrir um arquivo (ADR-0012).
 
 ## Gate local
 
