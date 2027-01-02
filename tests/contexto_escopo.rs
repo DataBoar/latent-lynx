@@ -143,16 +143,50 @@ fn indice_sem_namespace_serve_so_o_contrato_antigo() {
     );
 }
 
-#[test]
-fn indice_do_esquema_1_continua_no_contrato_antigo_e_migra() {
+fn esquema_1() -> Indice {
     let i = Indice::novo();
     assert_eq!(i.indexa(&[], &[reg("x.md", "um")]).status.code(), Some(0));
     i.sql(
         "ALTER TABLE index_manifest DROP COLUMN namespace;
          ALTER TABLE documents DROP COLUMN corpus;
          ALTER TABLE documents DROP COLUMN source;
+         ALTER TABLE documents DROP COLUMN namespace;
          UPDATE index_manifest SET schema_version = 1;",
     );
+    i
+}
+
+#[test]
+fn indexacao_recusada_nao_migra_o_esquema_1() {
+    let i = esquema_1();
+    let antes = std::fs::read(&i.db).expect("ler db");
+    recusa(
+        &i.indexa(&["--namespace", "a"], &[reg("y.md", "dois")]),
+        "index_namespace_mismatch: index=(none) run=a",
+    );
+    assert!(std::fs::read(&i.db).expect("ler db") == antes, "db mudou");
+}
+
+#[test]
+fn indexacoes_simultaneas_migram_o_esquema_1_uma_vez() {
+    for _ in 0..10 {
+        let i = esquema_1();
+        std::thread::scope(|s| {
+            let i = &i;
+            let runs: Vec<_> = (0..4)
+                .map(|n| s.spawn(move || i.indexa(&[], &[reg(&format!("{n}.md"), "dois")])))
+                .collect();
+            for r in runs {
+                let out = r.join().expect("thread");
+                assert_eq!(out.status.code(), Some(0), "{}", erro(&out));
+            }
+        });
+    }
+}
+
+#[test]
+fn indice_do_esquema_1_continua_no_contrato_antigo_e_migra() {
+    let i = esquema_1();
     let antes = std::fs::read(&i.db).expect("ler db");
     assert_eq!(i.roda(&["--query", "um"], "").status.code(), Some(0));
     recusa(&i.consulta("a", "um", &[]), "index_namespace_missing");

@@ -19,7 +19,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- Index schema 2: new nullable columns only. Indexing upgrades an older index in place; querying never changes it. Contract 1.0.0 output does not change.
+- Index schema 2: new nullable columns only. Indexing upgrades an older index in place, in the same transaction as the run; querying or a refused run never changes it. Contract 1.0.0 output does not change.
 - A JSONL field with the wrong type is still skipped, but the message no longer quotes its value, which may be personal data.
 
 ### Dependencies

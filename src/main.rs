@@ -269,32 +269,34 @@ fn run_query(cli: &Cli) -> Result<(), String> {
         embedder.weights_sha256(),
         cli.allow_stale_index,
     )?;
-    match context {
-        None => write_json(&answer_query(&conn, embedder.as_ref(), text, cli.top_k)?),
+    let response = match context {
+        None => to_json(&answer_query(&conn, embedder.as_ref(), text, cli.top_k)?)?,
         Some(args) => {
             let manifest = store::manifest_of_namespace(&conn, &args.namespace)?;
             let vector = embedder.embed_query(text)?;
             let rows =
                 store::query_scoped(&conn, &vector, cli.top_k, &args.namespace, &args.filters)?;
-            write_json(&context::build(
+            to_json(&context::build(
                 manifest,
                 args.filters,
                 cli.top_k,
                 args.limit,
                 rows,
-            ))
+            ))?
         }
-    }
+    };
+    // Release the read lock first: a reader that stalls on the pipe must not block an index run.
+    conn.finish().map_err(|e| format!("end query: {e}"))?;
+    io::stdout()
+        .lock()
+        .write_all(&response)
+        .map_err(|e| format!("write query json: {e}"))
 }
 
-fn write_json(response: &impl Serialize) -> Result<(), String> {
-    let stdout = io::stdout();
-    serde_json::to_writer(stdout.lock(), response).map_err(|e| format!("write query json: {e}"))?;
-    stdout
-        .lock()
-        .write_all(b"\n")
-        .map_err(|e| format!("write newline: {e}"))?;
-    Ok(())
+fn to_json(response: &impl Serialize) -> Result<Vec<u8>, String> {
+    let mut json = serde_json::to_vec(response).map_err(|e| format!("write query json: {e}"))?;
+    json.push(b'\n');
+    Ok(json)
 }
 
 fn answer_query(
@@ -314,7 +316,7 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
 
     eprintln!("lynx: embedder={} db={}", embedder.name(), cli.db.display());
 
-    let mut conn = store::open(&cli.db)?;
+    let mut conn = store::open_for_index(&cli.db)?;
     // One transaction per run (ADR-0011): an interrupted run leaves the previous index as it
     // was. Without the spill, a large run does not lock out a concurrent `--query`.
     conn.pragma_update(None, "cache_spill", false)
@@ -323,6 +325,7 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|e| format!("begin index: {e}"))?;
 
+    store::init_schema(&tx)?;
     // Guard: check if index can be written to (before first upsert)
     store::check_index_writable(&tx, embedder.name(), embedder.weights_sha256())?;
     store::claim_namespace(&tx, namespace)?;

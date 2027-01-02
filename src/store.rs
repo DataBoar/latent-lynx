@@ -105,10 +105,16 @@ fn register_sqlite_vec() {
 
 /// Abre (ou cria) o DB e garante schema + extensão sqlite-vec.
 pub fn open(path: &Path) -> Result<Connection, String> {
-    register_sqlite_vec();
-    let conn = Connection::open(path).map_err(|e| format!("open db: {e}"))?;
+    let conn = open_for_index(path)?;
     init_schema(&conn)?;
     Ok(conn)
+}
+
+/// Opens or creates the DB without touching the schema. The index run calls [`init_schema`]
+/// inside its transaction, so a refused run rolls the upgrade back and two runs never race it.
+pub fn open_for_index(path: &Path) -> Result<Connection, String> {
+    register_sqlite_vec();
+    Connection::open(path).map_err(|e| format!("open db: {e}"))
 }
 
 /// Opens an index for `--query`: never creates the file nor changes the schema (ADR-0011).
@@ -175,7 +181,8 @@ fn migrate_documents(conn: &Connection) -> Result<(), String> {
     Ok(())
 }
 
-fn init_schema(conn: &Connection) -> Result<(), String> {
+/// Creates the tables, or upgrades an older schema by adding columns.
+pub fn init_schema(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
         r#"
         CREATE TABLE IF NOT EXISTS documents (
