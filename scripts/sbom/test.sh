@@ -113,6 +113,82 @@ d2217() {
     return $rc
 }
 
+# D2.2-18 (S12 da #68): um "../" que atravessa um symlink é recusado antes de
+# qualquer cargo, porque o shell e o cargo leriam Cargo.toml diferentes; sem
+# symlink no caminho, o "../" continua valendo.
+d2218() {
+    local T rc antes out
+    T=$(mktemp -d) || return 1
+    fixture_copy crate-min "$T" || { rm -rf "$T"; return 1; }
+    mkdir -p "$T/crate-min/sub" "$T/viz"
+    # um Cargo.toml em cada lado do symlink: o do cargo (viz) e o do shell (crate-min)
+    cp -r "$FIXTURES/crate-min/." "$T/viz/"
+    ln -s "$T/crate-min/sub" "$T/viz/link"
+    gen_ok "$T/abs" "--manifest-path $T/crate-min/Cargo.toml" || { rm -rf "$T"; return 1; }
+    ( cd "$T/crate-min/sub" && gen_ok "$T/rel" "--manifest-path ../Cargo.toml" ) \
+        || { echo "recusou ../ sem symlink"; rm -rf "$T"; return 1; }
+    cmp "$T/abs/sbom-application.cdx.json" "$T/rel/sbom-application.cdx.json" \
+        || { rm -rf "$T"; return 1; }
+    antes=$(foto "$T")
+    out=$(cd "$T/viz/link" && "$SBOM_GEN" --manifest-path ../Cargo.toml --out-dir "$T/o" 2>&1)
+    rc=$?
+    if [ $rc -ne 1 ] || ! grep -qF "generate-sbom: fatal: argumento_invalido: --manifest-path" <<<"$out"; then
+        echo "exit $rc: $out"; rc=1
+    elif [ "$(foto "$T")" != "$antes" ]; then
+        echo "a recusa deixou arquivo"; rc=1
+    else
+        rc=0
+    fi
+    rm -rf "$T"
+    return $rc
+}
+
+# D2.2-19 (S6 do PR #63): o caminho local que sobra percent-encoded é
+# normalize_failed. Uma dependência local numa pasta com espaço e acento leva o
+# caminho codificado para o bom-ref dela, e a troca do workspace_root não o acha.
+d2219() {
+    local T D rc antes
+    T=$(mktemp -d) || return 1
+    for D in "pasta com ação" "a%20b"; do
+        fixture_copy crate-min "$T/$D" || { rm -rf "$T"; return 1; }
+        mkdir -p "$T/$D/crate-min/dep-local/src"
+        touch "$T/$D/crate-min/dep-local/src/lib.rs"
+        printf '[package]\nname = "dep-local"\nversion = "0.2.0"\nedition = "2021"\n' \
+            > "$T/$D/crate-min/dep-local/Cargo.toml"
+        # sem a dependência, o caminho codificado só está na raiz, que é trocada
+        "$SBOM_GEN" --manifest-path "$T/$D/crate-min/Cargo.toml" --out-dir "$T/ok" \
+            || { echo "recusou '$D' sem dependência local"; rm -rf "$T"; return 1; }
+        printf '\n[dependencies]\ndep-local = { path = "dep-local" }\n' >> "$T/$D/crate-min/Cargo.toml"
+        cargo generate-lockfile --offline --manifest-path "$T/$D/crate-min/Cargo.toml" \
+            || { rm -rf "$T"; return 1; }
+        antes=$(foto "$T")
+        recusa_normal "$T/$D/crate-min/Cargo.toml" "$T/ok" normalize_failed
+        rc=$?
+        if [ $rc -eq 0 ] && [ "$(foto "$T")" != "$antes" ]; then
+            echo "'$D': a recusa mudou a pasta"; rc=1
+        fi
+        [ $rc -eq 0 ] || { echo "caso '$D'"; rm -rf "$T"; return 1; }
+    done
+    rm -rf "$T"
+}
+
+# recusa_normal <manifest> <out-dir> <código>: modo normal, exit 1 e o código.
+recusa_normal() {
+    local out rc
+    out=$("$SBOM_GEN" --manifest-path "$1" --out-dir "$2" 2>&1)
+    rc=$?
+    [ $rc -eq 1 ] && grep -qF "generate-sbom: fatal: $3: " <<<"$out" && return 0
+    echo "exit $rc, esperado 1 com $3: $out"
+    grep -hoE '"[^"]*file:///[^"]*"' "$2/sbom-application.cdx.json" | head -n 2
+    return 1
+}
+
+# D2.2-20: --out-dir vazio é recusado na leitura dos argumentos; antes, os
+# temporários iam para a raiz do sistema de arquivos ("/.sbom-run-<pid>").
+d2220() {
+    recusa_normal "$FIXTURES/crate-min/Cargo.toml" "" argumento_invalido
+}
+
 # D2.2-5 (T2.2): o arquivo passa no validate.py e tem as propriedades do contrato.
 d225() {
     local T F rc
@@ -899,7 +975,8 @@ d256() {
 
 # gate_falso <pasta>: só o check-all.sh real, numa árvore com cargo, python3 e
 # scripts filhos falsos (saem 0) e um PATH que só tem os falsos e o básico.
-# O teste muda os falsos que quiser; roda_gate executa, sem o tier de segurança.
+# O teste muda os falsos que quiser; roda_gate <pasta> [VAR=valor...] executa, sem o
+# tier de segurança e sem as variáveis de pesos de quem chama.
 gate_falso() {
     local T="$1" c
     mkdir -p "$T/bin" "$T/scripts/release" "$T/scripts/sbom"
@@ -914,7 +991,10 @@ gate_falso() {
     done
 }
 roda_gate() {
-    GATE_OUT=$(env -u LYNX_MODEL_DIR PATH="$1/bin" bash "$1/scripts/check-all.sh" --skip-security 2>&1)
+    local pasta="$1"
+    shift
+    GATE_OUT=$(env -u LYNX_MODEL_DIR -u LYNX_MODEL_DIR_ALT -u LYNX_RETRIEVAL_MODEL_DIRS "$@" \
+        PATH="$pasta/bin" bash "$pasta/scripts/check-all.sh" --skip-security 2>&1)
 }
 
 # D2.5-7: o check-all roda o check-sbom; se ele falha, o gate sai 1 e o nomeia.
@@ -951,6 +1031,35 @@ d281() {
             || { echo "$f não aparece uma vez em: $lista"; rc=1; }
     done
     grep -qE "sbom (scripts|atualizado): OK" <<<"$GATE_OUT" && rc=1
+    rm -rf "$T"
+    return $rc
+}
+
+# D2.8-4 (S9 do PR #61): com o LYNX_MODEL_DIR definido, a falta das outras duas
+# variáveis de pesos é cobertura incompleta (exit 2) e é dita pelo nome.
+d284() {
+    local T rc=0 lista
+    T=$(mktemp -d) || return 1
+    gate_falso "$T"
+    # gate <exit esperado> <ausentes esperadas> [VAR=valor...]
+    gate() {
+        local esperado="$1" nomes="$2" obtido
+        shift 2
+        roda_gate "$T" LYNX_MODEL_DIR="$T" "$@"
+        obtido=$?
+        lista=$(grep "FERRAMENTAS AUSENTES" <<<"$GATE_OUT" | grep -oE "LYNX_[A-Z_]+" | xargs)
+        [ "$obtido" -eq "$esperado" ] && [ "$lista" = "$nomes" ] && return 0
+        echo "exit $obtido (esperado $esperado), ausentes '$lista' (esperado '$nomes'), com: $*"
+        return 1
+    }
+    # o cargo-audit e o cargo-deny falsos deixam o gate sem outra ausência
+    cp "$T/bin/cargo" "$T/bin/cargo-audit"
+    cp "$T/bin/cargo" "$T/bin/cargo-deny"
+    touch "$T/deny.toml"
+    gate 0 "" LYNX_MODEL_DIR_ALT="$T" LYNX_RETRIEVAL_MODEL_DIRS="$T" || rc=1
+    gate 2 "LYNX_MODEL_DIR_ALT LYNX_RETRIEVAL_MODEL_DIRS" || rc=1
+    gate 2 "LYNX_RETRIEVAL_MODEL_DIRS" LYNX_MODEL_DIR_ALT="$T" || rc=1
+    gate 2 "LYNX_MODEL_DIR_ALT" LYNX_MODEL_DIR_ALT= LYNX_RETRIEVAL_MODEL_DIRS="$T" || rc=1
     rm -rf "$T"
     return $rc
 }
@@ -1131,6 +1240,9 @@ run_test "D2.2-2: T2.1 — duas execuções idênticas" d222
 run_test "D2.2-3: ambiente herdado não muda o arquivo" d223
 run_test "D2.2-4: nome da pasta e symlink não mudam o arquivo" d224
 run_test "D2.2-17: --manifest-path relativo à pasta de quem chama" d2217
+run_test "D2.2-18: --manifest-path com ../ através de symlink é recusado" d2218
+run_test "D2.2-19: caminho local percent-encoded -> normalize_failed" d2219
+run_test "D2.2-20: --out-dir vazio -> argumento_invalido" d2220
 run_test "D2.2-5: T2.2 — válido no schema 1.5, sem serialNumber nem timestamp" d225
 run_test "D2.2-6: components == cargo tree (201=201)" d226
 run_test "D2.2-7: licenças do manifest, sem invenção" d227
@@ -1168,6 +1280,7 @@ run_test "D2.5-6: check-sbom com argumentos errados" d256
 run_test "D2.5-7: check-all roda o check-sbom e falha com ele" d257
 run_test "D2.8-1: check-all lista todas as ferramentas ausentes do SBOM" d281
 run_test "D2.8-2: validate.py recusa documento inválido" d282
+run_test "D2.8-4: check-all acusa as variáveis de pesos que faltam" d284
 run_test "D2.8-3: frases do A2.3-4 (test-aceitacao-doc.sh)" bash "$SCRIPT_DIR/test-aceitacao-doc.sh"
 
 echo

@@ -16,12 +16,18 @@ pub const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 /// Cap for `path`/`id`, in bytes (issue #83). Linux `PATH_MAX`.
 pub const MAX_PATH_BYTES: usize = 4096;
 
+/// Cap for `namespace`, `corpus` and `source`, in bytes (ADR-0013).
+pub const MAX_LABEL_BYTES: usize = 256;
+
 /// Record accepted for embedding + store.
 #[derive(Debug, Clone)]
 pub struct AcceptedRecord {
     pub path: String,
     pub excerpt: String,
     pub source_hash: Option<String>,
+    /// Producer labels, read only with [`JsonlIter::with_labels`].
+    pub corpus: Option<String>,
+    pub source: Option<String>,
 }
 
 /// Outcome of one JSON object.
@@ -78,6 +84,8 @@ fn evaluate_agnostic(line: AgnosticLine) -> LineOutcome {
         path,
         excerpt,
         source_hash: line.source_hash,
+        corpus: None,
+        source: None,
     })
 }
 
@@ -101,17 +109,59 @@ fn check_path(outcome: LineOutcome) -> LineOutcome {
     outcome
 }
 
-fn evaluate_json_line(trimmed: &str) -> Result<LineOutcome, String> {
+/// The serde message for this case quotes the value, which may be personal data.
+const WRONG_TYPE: &str = "malformed json: a field has the wrong type";
+
+/// A label is 1 to [`MAX_LABEL_BYTES`] bytes without control characters.
+pub fn valid_label(label: &str) -> bool {
+    (1..=MAX_LABEL_BYTES).contains(&label.len()) && !label.chars().any(char::is_control)
+}
+
+/// Reads an optional label. `Err` means present but invalid; JSON `null` counts as absent.
+fn read_label(value: &serde_json::Value, key: &str) -> Result<Option<String>, ()> {
+    match value.get(key) {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(s)) if valid_label(s) => Ok(Some(s.clone())),
+        Some(_) => Err(()),
+    }
+}
+
+fn evaluate_json_line(trimmed: &str, labels: bool) -> Result<LineOutcome, String> {
     let value: serde_json::Value =
         serde_json::from_str(trimmed).map_err(|e| format!("malformed json: {e}"))?;
-    if looks_like_quati(&value) {
+    let (corpus, source) = if labels {
+        (read_label(&value, "corpus"), read_label(&value, "source"))
+    } else {
+        (Ok(None), Ok(None))
+    };
+    let outcome = if looks_like_quati(&value) {
         let parsed: QuatiFileLine =
-            serde_json::from_value(value).map_err(|e| format!("malformed json: {e}"))?;
-        return Ok(check_path(evaluate_line(parsed)));
-    }
-    let parsed: AgnosticLine =
-        serde_json::from_value(value).map_err(|e| format!("malformed json: {e}"))?;
-    Ok(check_path(evaluate_agnostic(parsed)))
+            serde_json::from_value(value).map_err(|_| WRONG_TYPE.to_string())?;
+        check_path(evaluate_line(parsed))
+    } else {
+        let parsed: AgnosticLine =
+            serde_json::from_value(value).map_err(|_| WRONG_TYPE.to_string())?;
+        check_path(evaluate_agnostic(parsed))
+    };
+    Ok(match (outcome, corpus, source) {
+        (LineOutcome::Accepted(rec), Ok(corpus), Ok(source))
+            if !labels
+                || rec
+                    .source_hash
+                    .as_deref()
+                    .is_none_or(|h| h.is_empty() || valid_label(h)) =>
+        {
+            LineOutcome::Accepted(AcceptedRecord {
+                corpus,
+                source,
+                ..rec
+            })
+        }
+        (LineOutcome::Accepted(_), _, _) => LineOutcome::Skipped {
+            reason: "invalid corpus/source/source_hash",
+        },
+        (skipped, _, _) => skipped,
+    })
 }
 
 /// JSONL with default [`MAX_RECORD_BYTES`].
@@ -132,6 +182,7 @@ pub fn iter_jsonl_limited<R: BufRead, E: Write>(
         buf: Vec::new(),
         max_record_bytes: max_record_bytes.max(1),
         io_error: None,
+        labels: false,
     }
 }
 
@@ -141,9 +192,17 @@ pub struct JsonlIter<R, E> {
     buf: Vec<u8>,
     max_record_bytes: usize,
     io_error: Option<std::io::Error>,
+    labels: bool,
 }
 
 impl<R, E> JsonlIter<R, E> {
+    /// Also read the optional `corpus` and `source` labels. Off by default, so a producer that
+    /// already sends those keys with another meaning keeps working on an index without namespace.
+    pub fn with_labels(mut self, on: bool) -> Self {
+        self.labels = on;
+        self
+    }
+
     /// The read error that ended the iteration early. `None` means a real end of input.
     pub fn io_error(&self) -> Option<&std::io::Error> {
         self.io_error.as_ref()
@@ -243,7 +302,7 @@ impl<R: BufRead, E: Write> Iterator for JsonlIter<R, E> {
                     if trimmed.is_empty() {
                         continue;
                     }
-                    match evaluate_json_line(trimmed) {
+                    match evaluate_json_line(trimmed, self.labels) {
                         Ok(LineOutcome::Accepted(rec)) => return Some(rec),
                         Ok(LineOutcome::Skipped { reason }) => {
                             let _ = writeln!(self.err, "lynx: skip ({reason})");

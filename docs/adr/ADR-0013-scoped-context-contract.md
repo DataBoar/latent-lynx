@@ -1,13 +1,15 @@
 # ADR-0013: Scoped context contract 2.0.0, one namespace per index, rank-greedy budget
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date (UTC):** 2027-01-01
 - **Authors:** Jcode (agent), at the operator's request
-- **Deciders:** awaits the operator's ratification
+- **Deciders:** the operator (chat, 2027-01-01)
 
 ## Status history
 
 - **2027-01-01:** Proposed in the M6.1 design (`docs/desenho/M6.1.md`, latent-lynx#73). No runtime code yet.
+- **2027-01-01:** Accepted by the operator.
+- **2027-01-01:** Consequence on v0.1.0 writers corrected after the security review asked by latent-lynx#73. The decision does not change.
 
 ## Context
 
@@ -31,7 +33,8 @@ latent-lynx#72 wants retrieval under a token budget, scoped and with provenance,
 
 - Isolation between projects is a file boundary, not a `WHERE` clause that someone can forget. Searching two projects takes two calls, and their scores are comparable only under the same model.
 - The schema goes to 2 with added columns only. An index without a namespace has to be rebuilt in a new `--db` to serve contract 2.0.0, and keeps serving 1.0.0.
-- The exact scan cost about 24 ms against 9 ms for the filtered KNN in the probe, on a machine with other loads. It is a reference, not a published limit.
+- v0.1.0 does not read the schema version and commits each record before the manifest. Killed halfway, it could leave records of another project under the namespace. The namespace is therefore repeated in each row, a trigger aborts inserts without it, and contract 2.0.0 filters by it.
+- The exact scan cost about 24 ms against 9 ms for the filtered KNN in the probe, on a machine with other loads. It is a reference, not a published limit. The implementation measured 131 ms against 18 ms at 20,000 records without a filter (`docs/desenho/M6.1.md`).
 - The sum of per-excerpt counts is not the size of the final prompt. The consumer adds its own wrapper and keeps a margin.
 - Greedy by rank can leave budget unused. It is explainable and keeps the best hits first.
 

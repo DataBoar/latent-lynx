@@ -3,6 +3,7 @@
 //! DOUTRINA: Rust only · candle (não rust-bert) · sqlite-vec local · fail-graceful · sem LLM.
 
 use clap::Parser;
+use latent_lynx::context::{self, CONTEXT_CONTRACT_VERSION};
 use latent_lynx::embed::{make_embedder, Embedder};
 use latent_lynx::input::{self, iter_jsonl_limited};
 use latent_lynx::store;
@@ -17,6 +18,8 @@ use store::{DocumentUpsert, QueryHitRow};
 
 pub const QUERY_CONTRACT_VERSION: &str = "1.0.0";
 pub const QUERY_KIND: &str = "lynx_query_hits";
+/// The `vec0` KNN limit, kept by contract 2.0.0.
+const MAX_TOP_K: usize = 4096;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -57,6 +60,123 @@ struct Cli {
     /// Allow query when embedder disagrees with index manifest (stderr WARN only).
     #[arg(long)]
     allow_stale_index: bool,
+
+    /// Output contract of `--query`: `1.0.0` (default, `lynx_query_hits`) or `2.0.0`
+    /// (`lynx_context_hits`: scoped, with provenance and budget; needs `--namespace`).
+    #[arg(long)]
+    contract: Option<String>,
+
+    /// Namespace of the index, one per `--db`. Stored when indexing, required by contract 2.0.0.
+    #[arg(long)]
+    namespace: Option<String>,
+
+    /// Contract 2.0.0: only records with this exact `corpus` label.
+    #[arg(long)]
+    corpus: Option<String>,
+
+    /// Contract 2.0.0: only records with this exact `source` label.
+    #[arg(long)]
+    source: Option<String>,
+
+    /// Contract 2.0.0: only records whose `path` starts with this text (no wildcards).
+    #[arg(long)]
+    path_prefix: Option<String>,
+
+    /// Contract 2.0.0: hard limit for the sum of the returned excerpts, in `--budget-unit`.
+    #[arg(long)]
+    budget: Option<u64>,
+
+    /// Unit of `--budget`: `utf8-bytes`, or `tokens` with a `--count-profile`.
+    #[arg(long)]
+    budget_unit: Option<String>,
+
+    /// Pinned token counting profile for `--budget-unit tokens` (none registered yet).
+    #[arg(long)]
+    count_profile: Option<String>,
+}
+
+/// Arguments of a contract 2.0.0 query, already checked.
+struct ContextArgs {
+    namespace: String,
+    filters: store::Filters,
+    limit: Option<u64>,
+}
+
+/// Checks the flags of ADR-0013 before any file is opened. `Some` only for a 2.0.0 query.
+/// A flag that the chosen mode would ignore is refused, so a scope is never dropped in silence.
+fn context_args(cli: &Cli) -> Result<Option<ContextArgs>, String> {
+    let bad = |detail: &str| Err(format!("contract_args: {detail}"));
+    let v2 = match cli.contract.as_deref() {
+        None | Some(QUERY_CONTRACT_VERSION) => false,
+        Some(CONTEXT_CONTRACT_VERSION) => true,
+        Some(other) => {
+            return Err(format!(
+                "contract_unsupported: {other} (use 1.0.0 or 2.0.0)"
+            ))
+        }
+    };
+    let querying = cli.query.is_some();
+    if cli.contract.is_some() && !querying {
+        return bad("--contract needs --query");
+    }
+    for (flag, value) in [
+        ("--namespace", &cli.namespace),
+        ("--corpus", &cli.corpus),
+        ("--source", &cli.source),
+    ] {
+        if value.as_deref().is_some_and(|v| !input::valid_label(v)) {
+            return bad(&format!(
+                "{flag} must have 1 to {} bytes and no control characters",
+                input::MAX_LABEL_BYTES
+            ));
+        }
+    }
+    if !v2 {
+        let only_v2 = cli.corpus.is_some()
+            || cli.source.is_some()
+            || cli.path_prefix.is_some()
+            || cli.budget.is_some()
+            || cli.budget_unit.is_some()
+            || cli.count_profile.is_some();
+        if only_v2 || (querying && cli.namespace.is_some()) {
+            return bad("namespace, filters and budget in a query need --contract 2.0.0");
+        }
+        return Ok(None);
+    }
+
+    let Some(namespace) = cli.namespace.clone() else {
+        return bad("--contract 2.0.0 needs --namespace");
+    };
+    if cli.allow_stale_index {
+        return bad("--allow-stale-index is not accepted by --contract 2.0.0");
+    }
+    if cli.top_k > MAX_TOP_K {
+        return bad(&format!("--top-k must be at most {MAX_TOP_K}"));
+    }
+    if let Some(prefix) = &cli.path_prefix {
+        if prefix.is_empty() || prefix.chars().any(char::is_control) {
+            return bad("--path-prefix must be non-empty and have no control characters");
+        }
+    }
+    match (cli.budget, cli.budget_unit.as_deref(), &cli.count_profile) {
+        (None, None, None) => {}
+        (Some(0), _, _) => return bad("--budget must be greater than zero"),
+        (Some(_), Some("utf8-bytes"), None) => {}
+        (Some(_), Some("tokens"), Some(id)) => return Err(format!("count_profile_unknown: {id}")),
+        (Some(_), Some("tokens"), None) => {
+            return bad("--budget-unit tokens needs --count-profile")
+        }
+        _ => return bad("--budget needs --budget-unit utf8-bytes, or tokens with --count-profile"),
+    }
+    Ok(Some(ContextArgs {
+        namespace,
+        filters: store::Filters {
+            corpus: cli.corpus.clone(),
+            source: cli.source.clone(),
+            path_prefix: cli.path_prefix.clone(),
+        },
+        limit: cli.budget,
+    }))
 }
 
 #[derive(Debug, Serialize)]
@@ -124,6 +244,8 @@ fn run_query(cli: &Cli) -> Result<(), String> {
         .filter(|s| !s.is_empty())
         .ok_or_else(|| "--query must be non-empty".to_string())?;
 
+    let context = context_args(cli)?;
+
     if cli.input.is_some() {
         eprintln!("lynx: --input ignored in query mode");
     }
@@ -137,22 +259,44 @@ fn run_query(cli: &Cli) -> Result<(), String> {
     );
 
     let conn = store::open_existing(&cli.db)?;
+    // One read snapshot: the manifest in the answer describes the same index as the hits.
+    let conn = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("begin query: {e}"))?;
     store::check_index_fresh(
         &conn,
         embedder.name(),
         embedder.weights_sha256(),
         cli.allow_stale_index,
     )?;
-    let response = answer_query(&conn, embedder.as_ref(), text, cli.top_k)?;
-
-    let stdout = io::stdout();
-    serde_json::to_writer(stdout.lock(), &response)
-        .map_err(|e| format!("write query json: {e}"))?;
-    stdout
+    let response = match context {
+        None => to_json(&answer_query(&conn, embedder.as_ref(), text, cli.top_k)?)?,
+        Some(args) => {
+            let manifest = store::manifest_of_namespace(&conn, &args.namespace)?;
+            let vector = embedder.embed_query(text)?;
+            let rows =
+                store::query_scoped(&conn, &vector, cli.top_k, &args.namespace, &args.filters)?;
+            to_json(&context::build(
+                manifest,
+                args.filters,
+                cli.top_k,
+                args.limit,
+                rows,
+            ))?
+        }
+    };
+    // Release the read lock first: a reader that stalls on the pipe must not block an index run.
+    conn.finish().map_err(|e| format!("end query: {e}"))?;
+    io::stdout()
         .lock()
-        .write_all(b"\n")
-        .map_err(|e| format!("write newline: {e}"))?;
-    Ok(())
+        .write_all(&response)
+        .map_err(|e| format!("write query json: {e}"))
+}
+
+fn to_json(response: &impl Serialize) -> Result<Vec<u8>, String> {
+    let mut json = serde_json::to_vec(response).map_err(|e| format!("write query json: {e}"))?;
+    json.push(b'\n');
+    Ok(json)
 }
 
 fn answer_query(
@@ -166,11 +310,13 @@ fn answer_query(
 }
 
 fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
+    context_args(cli)?;
+    let namespace = cli.namespace.as_deref();
     let embedder: Box<dyn Embedder> = make_embedder(&cli.embedder, cli.model_dir.as_deref())?;
 
     eprintln!("lynx: embedder={} db={}", embedder.name(), cli.db.display());
 
-    let mut conn = store::open(&cli.db)?;
+    let mut conn = store::open_for_index(&cli.db)?;
     // One transaction per run (ADR-0011): an interrupted run leaves the previous index as it
     // was. Without the spill, a large run does not lock out a concurrent `--query`.
     conn.pragma_update(None, "cache_spill", false)
@@ -179,8 +325,10 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|e| format!("begin index: {e}"))?;
 
+    store::init_schema(&tx)?;
     // Guard: check if index can be written to (before first upsert)
     store::check_index_writable(&tx, embedder.name(), embedder.weights_sha256())?;
+    store::claim_namespace(&tx, namespace)?;
 
     let stderr = io::stderr();
     let mut accepted = 0usize;
@@ -192,10 +340,11 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
         )),
         None => Box::new(io::stdin().lock()),
     };
-    let mut records = iter_jsonl_limited(reader, stderr.lock(), cli.max_record_bytes);
+    let mut records = iter_jsonl_limited(reader, stderr.lock(), cli.max_record_bytes)
+        .with_labels(namespace.is_some());
     for rec in records.by_ref() {
         accepted += 1;
-        match process_one(&tx, embedder.as_ref(), &rec) {
+        match process_one(&tx, embedder.as_ref(), &rec, namespace) {
             Ok(()) => embedded_ok += 1,
             Err(e) => {
                 eprintln!("lynx: skip embed/store for {}: {e}", rec.path);
@@ -213,6 +362,7 @@ fn run_index(cli: &Cli) -> Result<(usize, usize), String> {
     if embedded_ok > 0 {
         store::write_manifest(
             &tx,
+            namespace,
             embedder.name(),
             embedder.weights_sha256(),
             &store::fingerprint_lines(&tx)?,
@@ -228,6 +378,7 @@ fn process_one(
     conn: &rusqlite::Connection,
     embedder: &dyn Embedder,
     rec: &input::AcceptedRecord,
+    namespace: Option<&str>,
 ) -> Result<(), String> {
     let vector = embedder.embed(&rec.excerpt)?;
     let hash = excerpt_hash(&rec.excerpt);
@@ -238,6 +389,9 @@ fn process_one(
         source_hash: rec.source_hash.clone(),
         chunk_index: 0,
         parent_id: None,
+        corpus: rec.corpus.clone(),
+        source: rec.source.clone(),
+        namespace: namespace.map(str::to_string),
     };
     store::upsert(conn, &doc, &vector)?;
     Ok(())
@@ -334,6 +488,7 @@ mod query_role_tests {
                 source_hash: None,
                 chunk_index: 0,
                 parent_id: None,
+                ..Default::default()
             };
             store::upsert(&conn, &doc, &mock_vector(stored_as)).expect("upsert");
         }

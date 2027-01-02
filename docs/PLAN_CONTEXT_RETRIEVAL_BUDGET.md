@@ -1,6 +1,6 @@
 # Plano: recuperação contextual sob orçamento (M6)
 
-Status: proposta para o operador. Refs #72, #73. Contrato em [`desenho/M6.1.md`](desenho/M6.1.md), decisões no [ADR-0013](adr/ADR-0013-scoped-context-contract.md) (proposto).
+Status: aceito em 2027-01-01; fases 2 e 3 implementadas, menos a contagem em tokens. Refs #72, #73. Contrato em [`desenho/M6.1.md`](desenho/M6.1.md), decisões no [ADR-0013](adr/ADR-0013-scoped-context-contract.md).
 
 ## Motivação
 
@@ -38,7 +38,7 @@ A #75 vem antes da #74 porque o envelope e a ordem total nascem nela. A issue #7
 | Contagem "exata" do tokenizer errado | perfil por id e sha256; o perfil volta no envelope; sem perfil, não há tokens |
 | Modelo-alvo sem tokenizer público | o contrato não inventa: orçamento em `utf8-bytes`, ou um perfil marcado `estimate` |
 | Índice antigo sem namespace | recusado no `2.0.0`, com mensagem; reindexar num `--db` novo |
-| Varredura exata lenta em índice grande | medir na fase 2 com 1 mil, 20 mil e 100 mil registros, antes de publicar limite |
+| Varredura exata lenta em índice grande | medida com 1 mil, 20 mil e 100 mil registros `mock` (desenho M6.1); falta com vetores reais, antes de publicar limite |
 | Consumidor lê o `2.0.0` como `1.0.0` | `kind` e versão diferentes; o KP já confere os dois |
 
 ## Validação
@@ -51,5 +51,5 @@ A #75 vem antes da #74 porque o envelope e a ordem total nascem nela. A issue #7
 
 ## Decisões do operador
 
-1. Aceitar ou mudar o ADR-0013. O ponto que mais pesa é **um namespace por índice**: isola pelo arquivo, mas busca em dois projetos vira duas chamadas.
-2. Na #74, o primeiro tokenizer-alvo. Depende de qual modelo o TSP vai usar e de o tokenizer dele ser público e ter licença compatível.
+1. ADR-0013, com um namespace por índice: **aceito** em 2027-01-01.
+2. **Em aberto:** na #74, o primeiro tokenizer-alvo. Depende de qual modelo o TSP vai usar e de o tokenizer dele ser público e ter licença compatível.

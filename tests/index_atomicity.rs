@@ -3,7 +3,7 @@
 //! Black box through the binary with `--embedder mock`: no weights, no `candle`.
 
 use rusqlite::Connection;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
 
@@ -84,7 +84,9 @@ fn killed_first_run_leaves_a_reusable_db() {
     child.kill().expect("kill");
     child.wait().expect("wait");
 
-    assert_eq!(count(&db, "documents"), 0);
+    // Not even the schema: it is created in the transaction of the run.
+    assert_eq!(count(&db, "sqlite_master"), 0);
+    assert!(stderr(&query(&db, "x")).contains("lynx: fatal: missing_index_manifest"));
     let out = index(&db, "{\"id\":\"a\",\"excerpt\":\"a\"}\n");
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
 }
@@ -180,14 +182,56 @@ fn index_from_a_newer_schema_is_refused_in_both_modes() {
     assert_eq!(index(&db, record).status.code(), Some(0));
     Connection::open(&db)
         .expect("open db")
-        .execute("UPDATE index_manifest SET schema_version = 2", [])
+        .execute("UPDATE index_manifest SET schema_version = 3", [])
         .expect("bump schema");
     for out in [query(&db, "a"), index(&db, record)] {
         assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
         assert!(
-            stderr(&out).contains("lynx: fatal: index_schema_unsupported: index=2 supported=1"),
+            stderr(&out).contains("lynx: fatal: index_schema_unsupported: index=3 supported=2"),
             "{}",
             stderr(&out)
         );
+    }
+}
+
+/// The output can be larger than the pipe, and the reader decides when to drain it.
+#[test]
+fn query_with_a_stalled_reader_does_not_block_an_index_run() {
+    for contract in ["1.0.0", "2.0.0"] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = dir.path().join("lynx.db");
+        let input = dir.path().join("in.jsonl");
+        let body = "x".repeat(60_000);
+        let jsonl: String = (0..5)
+            .map(|i| format!("{{\"id\":\"big-{i}\",\"excerpt\":\"{i} {body}\"}}\n"))
+            .collect();
+        std::fs::write(&input, jsonl).expect("write input");
+        let reindex = || {
+            lynx(&db)
+                .args(["--namespace", "a", "--input"])
+                .arg(&input)
+                .output()
+                .expect("run index")
+        };
+        assert!(reindex().status.success());
+
+        let mut cmd = lynx(&db);
+        cmd.args(["--query", "x", "--contract", contract]);
+        if contract == "2.0.0" {
+            cmd.args(["--namespace", "a"]);
+        }
+        let mut reader = cmd
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn query");
+        let mut first = [0u8; 1];
+        let stdout = reader.stdout.as_mut().expect("stdout");
+        stdout.read_exact(&mut first).expect("first byte");
+
+        let out = reindex();
+        reader.kill().expect("kill query");
+        reader.wait().expect("reap query");
+        assert!(out.status.success(), "{contract}: {}", stderr(&out));
     }
 }

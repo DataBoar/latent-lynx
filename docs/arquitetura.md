@@ -11,7 +11,7 @@ Tem dois modos, escolhidos pela presença de `--query`:
 | Modo | Entrada | Saída |
 |---|---|---|
 | **index** (sem `--query`) | JSONL por `--input <arquivo>` ou pelo stdin | grava os vetores e o manifesto do índice no SQLite (`--db`); o resumo vai para o stderr |
-| **query** (`--query <texto>`) | o índice em `--db` | um único objeto JSON (o envelope `lynx_query_hits`, `contract_version` `1.0.0`) no stdout |
+| **query** (`--query <texto>`) | o índice em `--db` | um único objeto JSON no stdout: o envelope `lynx_query_hits` `1.0.0` ou, com `--contract 2.0.0`, o `lynx_context_hits` `2.0.0` |
 
 Os serviços externos são só arquivos locais:
 - os pesos do MiniLM em `--model-dir` (feature `candle`), conferidos por sha256 (`models/README.md`);
@@ -32,14 +32,9 @@ A Release publica só o binário compilado com `--features candle`, que faz busc
 | `src/quati.rs` | adaptador das linhas do Quirky Quati (`excerptStatus == EXCERPT_OK`) | `input` (tipos `AcceptedRecord`, `LineOutcome`) |
 | `src/embed.rs` | trait `Embedder` (`embed` para documento, `embed_query` para consulta), `MockEmbedder` determinístico, o registro fechado de modelos (`KNOWN_MODELS`, ADR-0008) e a carga pelo `candle` (atrás da feature) | `input::EMBEDDING_DIM` |
 | `src/store.rs` | SQLite + `sqlite-vec`: esquema, migração, `upsert`, abertura sem criar o arquivo para a consulta (ADR-0011), manifesto do índice, recusa de índice desatualizado na consulta e de outro modelo na indexação (ADR-0008), KNN | `input::EMBEDDING_DIM` |
+| `src/context.rs` | montar o envelope `lynx_context_hits` 2.0.0 (ADR-0013); não abre o banco | tipos de `store`, `budget` |
+| `src/budget.rs` | seleção sob limite rígido: função pura sobre custos (ADR-0013) | nenhum módulo interno |
 | `src/lib.rs` | só expõe os módulos para os testes de integração | |
-
-Propostos no desenho da M6.1 (ADR-0013, proposto), ainda sem código:
-
-| Módulo | Responsabilidade | Pode usar |
-|---|---|---|
-| `src/context.rs` (#75) | montar o envelope `lynx_context_hits` 2.0.0; não abre o banco | tipos de `store` e de `budget` |
-| `src/budget.rs` (#74) | contagem por perfil fixado e seleção sob limite; função pura sobre custos | nenhum módulo interno |
 
 Regras:
 - **`main.rs` é o único que decide o código de saída** e o único que escreve no stdout. O stdout no modo query é só o envelope JSON. Nenhum log vai para o stdout.

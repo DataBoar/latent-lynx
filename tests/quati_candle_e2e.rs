@@ -79,6 +79,7 @@ fn quati_jsonl_candle_index_and_knn_retrieval() {
             source_hash: rec.source_hash.clone(),
             chunk_index: 0,
             parent_id: None,
+            ..Default::default()
         };
         store::upsert(&conn, &doc, &vector).unwrap_or_else(|e| panic!("upsert {}: {e}", rec.path));
         stored += 1;

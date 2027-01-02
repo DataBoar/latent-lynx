@@ -48,6 +48,12 @@ if [ "$SEC_ONLY" -eq 0 ]; then
   _run "cargo clippy"      cargo clippy --all-targets --locked -- -D warnings
   _run "cargo clippy (candle)" cargo clippy --all-targets --features candle --locked -- -D warnings
   if [ -n "${LYNX_MODEL_DIR:-}" ] && [ -d "$LYNX_MODEL_DIR" ]; then
+    # Os testes rodam mesmo assim: sem o ALT, o aceitacao_m5_1 falha, e a falha vale.
+    for v in LYNX_MODEL_DIR_ALT LYNX_RETRIEVAL_MODEL_DIRS; do
+      [ -n "${!v:-}" ] && continue
+      printf '\033[33m    cargo test (candle, pesos): %s ausente, nao verificado (isto NAO e aprovacao)\033[0m\n' "$v" >&2
+      AUSENTES+=("$v")
+    done
     _run "cargo test (candle, pesos)" cargo test --features candle --locked --test minilm_parity --test quati_candle_e2e --test aceitacao_m1_4 --test retrieval_suite --test index_model_guard --test aceitacao_m5_1 --lib
   else
     printf '\033[33m    cargo test (candle, pesos): LYNX_MODEL_DIR ausente — nao verificado (isto NAO e aprovacao)\033[0m\n' >&2

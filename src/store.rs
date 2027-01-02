@@ -6,12 +6,13 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 
 pub const CHUNK_STRATEGY_WHOLE_EXCERPT_V1: &str = "whole-excerpt-v1";
-pub const MANIFEST_SCHEMA_VERSION: i32 = 1;
+/// 2 adds `namespace` to both tables, and `corpus` and `source` to `documents` (ADR-0013).
+pub const MANIFEST_SCHEMA_VERSION: i32 = 2;
 
 const MISSING_MANIFEST: &str = "missing_index_manifest";
 
 /// Metadata stored with each embedded document row.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct DocumentUpsert {
     pub path: String,
     pub excerpt: String,
@@ -19,6 +20,31 @@ pub struct DocumentUpsert {
     pub source_hash: Option<String>,
     pub chunk_index: i32,
     pub parent_id: Option<String>,
+    pub corpus: Option<String>,
+    pub source: Option<String>,
+    /// Same as the manifest. Repeated per row so that a foreign write cannot go unnoticed.
+    pub namespace: Option<String>,
+}
+
+/// Filters inside one index (ADR-0013). `None` does not filter; a row without the label never
+/// matches a filter on it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+pub struct Filters {
+    pub corpus: Option<String>,
+    pub source: Option<String>,
+    pub path_prefix: Option<String>,
+}
+
+/// Row returned by [`query_scoped`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScopedRow {
+    pub path: String,
+    pub chunk_index: i32,
+    pub corpus: Option<String>,
+    pub source: Option<String>,
+    pub source_hash: Option<String>,
+    pub excerpt: String,
+    pub distance: f64,
 }
 
 /// Row returned by KNN (before JSON envelope in `main`).
@@ -40,6 +66,8 @@ pub struct IndexManifest {
     pub chunk_strategy: String,
     pub source_fingerprint: String,
     pub built_at_utc: String,
+    /// `None` in an index built without `--namespace` or by a version before schema 2.
+    pub namespace: Option<String>,
 }
 
 /// One line in the deterministic `source_fingerprint` (sorted at finalize).
@@ -77,10 +105,16 @@ fn register_sqlite_vec() {
 
 /// Abre (ou cria) o DB e garante schema + extensão sqlite-vec.
 pub fn open(path: &Path) -> Result<Connection, String> {
-    register_sqlite_vec();
-    let conn = Connection::open(path).map_err(|e| format!("open db: {e}"))?;
+    let conn = open_for_index(path)?;
     init_schema(&conn)?;
     Ok(conn)
+}
+
+/// Opens or creates the DB without touching the schema. The index run calls [`init_schema`]
+/// inside its transaction, so a refused run rolls the upgrade back and two runs never race it.
+pub fn open_for_index(path: &Path) -> Result<Connection, String> {
+    register_sqlite_vec();
+    Connection::open(path).map_err(|e| format!("open db: {e}"))
 }
 
 /// Opens an index for `--query`: never creates the file nor changes the schema (ADR-0011).
@@ -135,10 +169,20 @@ fn migrate_documents(conn: &Connection) -> Result<(), String> {
         conn.execute("ALTER TABLE documents ADD COLUMN parent_id TEXT", [])
             .map_err(|e| format!("migrate parent_id: {e}"))?;
     }
+    for label in ["corpus", "source", "namespace"] {
+        if !table_has_column(conn, "documents", label)? {
+            conn.execute(
+                &format!("ALTER TABLE documents ADD COLUMN {label} TEXT"),
+                [],
+            )
+            .map_err(|e| format!("migrate {label}: {e}"))?;
+        }
+    }
     Ok(())
 }
 
-fn init_schema(conn: &Connection) -> Result<(), String> {
+/// Creates the tables, or upgrades an older schema by adding columns.
+pub fn init_schema(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
         r#"
         CREATE TABLE IF NOT EXISTS documents (
@@ -171,6 +215,10 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
         "#,
     )
     .map_err(|e| format!("schema index_manifest: {e}"))?;
+    if !table_has_column(conn, "index_manifest", "namespace")? {
+        conn.execute("ALTER TABLE index_manifest ADD COLUMN namespace TEXT", [])
+            .map_err(|e| format!("migrate namespace: {e}"))?;
+    }
 
     let vec_sql = format!(
         "CREATE VIRTUAL TABLE IF NOT EXISTS vec_documents USING vec0(
@@ -211,14 +259,19 @@ pub fn upsert(conn: &Connection, doc: &DocumentUpsert, embedding: &[f32]) -> Res
 fn upsert_rows(conn: &Connection, doc: &DocumentUpsert, embedding: &[f32]) -> Result<(), String> {
     conn.execute(
         r#"
-        INSERT INTO documents (path, excerpt, excerpt_hash, source_hash, chunk_index, parent_id)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+        INSERT INTO documents
+            (path, excerpt, excerpt_hash, source_hash, chunk_index, parent_id, corpus, source,
+             namespace)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
         ON CONFLICT(path) DO UPDATE SET
             excerpt = excluded.excerpt,
             excerpt_hash = excluded.excerpt_hash,
             source_hash = excluded.source_hash,
             chunk_index = excluded.chunk_index,
             parent_id = excluded.parent_id,
+            corpus = excluded.corpus,
+            source = excluded.source,
+            namespace = excluded.namespace,
             updated_utc = strftime('%Y-%m-%dT%H:%M:%fZ','now')
         "#,
         params![
@@ -228,6 +281,9 @@ fn upsert_rows(conn: &Connection, doc: &DocumentUpsert, embedding: &[f32]) -> Re
             doc.source_hash,
             doc.chunk_index,
             doc.parent_id,
+            doc.corpus,
+            doc.source,
+            doc.namespace,
         ],
     )
     .map_err(|e| format!("upsert documents: {e}"))?;
@@ -268,13 +324,21 @@ pub fn load_manifest(conn: &Connection) -> Result<IndexManifest, String> {
     if !has_table {
         return Err(MISSING_MANIFEST.to_string());
     }
+    // A query never migrates (ADR-0011), so a schema 1 index still lacks the column here.
+    let namespace = if table_has_column(conn, "index_manifest", "namespace")? {
+        "namespace"
+    } else {
+        "NULL"
+    };
     let manifest = conn
         .query_row(
-            r#"
+            &format!(
+                r#"
         SELECT schema_version, embed_model, embed_weights_sha256,
-               chunk_strategy, source_fingerprint, built_at_utc
+               chunk_strategy, source_fingerprint, built_at_utc, {namespace}
         FROM index_manifest WHERE id = 1
-        "#,
+        "#
+            ),
             [],
             |row| {
                 Ok(IndexManifest {
@@ -284,6 +348,7 @@ pub fn load_manifest(conn: &Connection) -> Result<IndexManifest, String> {
                     chunk_strategy: row.get(3)?,
                     source_fingerprint: row.get(4)?,
                     built_at_utc: row.get(5)?,
+                    namespace: row.get(6)?,
                 })
             },
         )
@@ -395,21 +460,69 @@ pub fn check_index_writable(
     }
 }
 
+/// Refuse to write records of one namespace into an index of another (ADR-0013). Called after
+/// [`check_index_writable`], so a missing manifest here means an empty index.
+///
+/// An index with a namespace also gets a trigger that aborts any insert without one. v0.1.0
+/// does not read the schema version, and commits each record before the manifest: killed
+/// halfway, it would leave records of another project under this namespace.
+pub fn claim_namespace(conn: &Connection, run: Option<&str>) -> Result<(), String> {
+    match load_manifest(conn) {
+        Ok(m) if m.namespace.as_deref() == run => {}
+        Ok(m) => return Err(namespace_mismatch(m.namespace.as_deref(), run)),
+        Err(e) if e == MISSING_MANIFEST => {}
+        Err(e) => return Err(e),
+    }
+    if run.is_some() {
+        conn.execute_batch(
+            "CREATE TRIGGER IF NOT EXISTS lynx_namespace_guard BEFORE INSERT ON documents
+             WHEN NEW.namespace IS NULL
+             BEGIN SELECT RAISE(ABORT, 'index_schema_unsupported: index has a namespace'); END;",
+        )
+        .map_err(|e| format!("namespace guard: {e}"))?;
+    }
+    Ok(())
+}
+
+/// The manifest of the index, only if it belongs to `run` (ADR-0013).
+pub fn manifest_of_namespace(conn: &Connection, run: &str) -> Result<IndexManifest, String> {
+    let manifest = load_manifest(conn)?;
+    match manifest.namespace.as_deref() {
+        Some(ns) if ns == run => Ok(manifest),
+        Some(ns) => Err(namespace_mismatch(Some(ns), Some(run))),
+        None => {
+            Err("index_namespace_missing (reindex into a new --db with --namespace)".to_string())
+        }
+    }
+}
+
+fn namespace_mismatch(index: Option<&str>, run: Option<&str>) -> String {
+    format!(
+        "index_namespace_mismatch: index={} run={} (use one --db per namespace)",
+        index.unwrap_or("(none)"),
+        run.unwrap_or("(none)")
+    )
+}
+
 /// Fingerprint lines of every document in the index, not only the ones of the last run.
+/// With a namespace, each line is a JSON array: no value can forge another line, and an absent
+/// value differs from an empty one. Without it, the line format of 1.0.0 stays.
 pub fn fingerprint_lines(conn: &Connection) -> Result<Vec<String>, String> {
     let mut stmt = conn
-        .prepare("SELECT path, source_hash, excerpt_hash FROM documents")
+        .prepare("SELECT path, source_hash, excerpt_hash, corpus, source, namespace FROM documents")
         .map_err(|e| format!("prepare fingerprint: {e}"))?;
     let lines = stmt
         .query_map([], |row| {
             let path: String = row.get(0)?;
             let source_hash: Option<String> = row.get(1)?;
             let excerpt_hash: String = row.get(2)?;
-            Ok(fingerprint_line(
-                &path,
-                source_hash.as_deref(),
-                &excerpt_hash,
-            ))
+            let labels: (Option<String>, Option<String>) = (row.get(3)?, row.get(4)?);
+            let namespace: Option<String> = row.get(5)?;
+            Ok(match namespace {
+                None => fingerprint_line(&path, source_hash.as_deref(), &excerpt_hash),
+                Some(_) => serde_json::json!([path, source_hash, excerpt_hash, labels.0, labels.1])
+                    .to_string(),
+            })
         })
         .and_then(Iterator::collect)
         .map_err(|e| format!("read fingerprint: {e}"))?;
@@ -419,6 +532,7 @@ pub fn fingerprint_lines(conn: &Connection) -> Result<Vec<String>, String> {
 /// Replace the singleton index manifest after a successful index run.
 pub fn write_manifest(
     conn: &Connection,
+    namespace: Option<&str>,
     embed_model: &str,
     embed_weights_sha256: Option<&str>,
     fingerprint_lines: &[String],
@@ -430,9 +544,9 @@ pub fn write_manifest(
         r#"
         INSERT INTO index_manifest (
             id, schema_version, embed_model, embed_weights_sha256,
-            chunk_strategy, source_fingerprint, built_at_utc
+            chunk_strategy, source_fingerprint, built_at_utc, namespace
         ) VALUES (
-            1, ?1, ?2, ?3, ?4, ?5, strftime('%Y-%m-%dT%H:%M:%fZ','now')
+            1, ?1, ?2, ?3, ?4, ?5, strftime('%Y-%m-%dT%H:%M:%fZ','now'), ?6
         )
         "#,
         params![
@@ -441,6 +555,7 @@ pub fn write_manifest(
             embed_weights_sha256,
             CHUNK_STRATEGY_WHOLE_EXCERPT_V1,
             source_fingerprint,
+            namespace,
         ],
     )
     .map_err(|e| format!("write manifest: {e}"))?;
@@ -498,6 +613,68 @@ pub fn query(
     Ok(out)
 }
 
+/// Exact search over the rows that pass the filters, in a total order: distance, then `path` in
+/// byte order, then `chunk_index` (ADR-0013). The `vec0` KNN cuts ties in an internal order, so
+/// it cannot give a reproducible result here.
+pub fn query_scoped(
+    conn: &Connection,
+    embedding: &[f32],
+    top_k: usize,
+    namespace: &str,
+    filters: &Filters,
+) -> Result<Vec<ScopedRow>, String> {
+    if embedding.len() != EMBEDDING_DIM {
+        return Err(format!(
+            "embedding dim {} != expected {EMBEDDING_DIM}",
+            embedding.len()
+        ));
+    }
+    let mut stmt = conn
+        .prepare(
+            r#"
+        SELECT d.path, d.chunk_index, d.corpus, d.source, d.source_hash, d.excerpt,
+               vec_distance_l2(v.embedding, ?1) AS distance
+        FROM vec_documents v CROSS JOIN documents d ON d.id = v.document_id
+        WHERE d.namespace = ?6
+          AND (?3 IS NULL OR d.corpus = ?3)
+          AND (?4 IS NULL OR d.source = ?4)
+          AND (?5 IS NULL OR substr(CAST(d.path AS BLOB), 1, length(?5)) = ?5)
+        ORDER BY distance, d.path, d.chunk_index
+        LIMIT ?2
+        "#,
+        )
+        .map_err(|e| format!("prepare scoped query: {e}"))?;
+    let rows = stmt
+        .query_map(
+            params![
+                f32_slice_to_le_bytes(embedding),
+                top_k as i64,
+                filters.corpus,
+                filters.source,
+                filters.path_prefix.as_deref().map(str::as_bytes),
+                namespace,
+            ],
+            |row| {
+                Ok(ScopedRow {
+                    path: row.get(0)?,
+                    chunk_index: row.get(1)?,
+                    corpus: row.get(2)?,
+                    source: row.get(3)?,
+                    source_hash: row.get(4)?,
+                    excerpt: row.get(5)?,
+                    // SQLite turns NaN into NULL, which fails here instead of ranking first.
+                    distance: row.get(6)?,
+                })
+            },
+        )
+        .and_then(Iterator::collect::<Result<Vec<_>, _>>)
+        .map_err(|e| format!("scoped query: {e}"))?;
+    if rows.iter().any(|r| !r.distance.is_finite()) {
+        return Err("scoped query: non-finite distance".to_string());
+    }
+    Ok(rows)
+}
+
 fn f32_slice_to_le_bytes(v: &[f32]) -> Vec<u8> {
     let mut out = Vec::with_capacity(v.len() * 4);
     for f in v {
@@ -520,6 +697,7 @@ mod tests {
             source_hash: None,
             chunk_index: 0,
             parent_id: None,
+            ..Default::default()
         };
         upsert(conn, &doc, embedding).expect("upsert");
     }
@@ -598,6 +776,7 @@ mod tests {
                 source_hash: rec.source_hash.clone(),
                 chunk_index: 0,
                 parent_id: None,
+                ..Default::default()
             };
             upsert(&conn, &doc, &vector).expect("upsert");
         }
@@ -615,8 +794,14 @@ mod tests {
         let conn = open(tmp.path()).expect("open");
         let emb = mock_vector("x");
         upsert_simple(&conn, "a.txt", "x", "h", &emb);
-        write_manifest(&conn, "mock-sha256-384", None, &["a.txt\t\th".to_string()])
-            .expect("manifest");
+        write_manifest(
+            &conn,
+            None,
+            "mock-sha256-384",
+            None,
+            &["a.txt\t\th".to_string()],
+        )
+        .expect("manifest");
 
         let err = check_index_fresh(&conn, "other-embedder", None, false).unwrap_err();
         assert!(
@@ -629,7 +814,7 @@ mod tests {
     fn allow_stale_accepts_model_and_weights_mismatch() {
         let tmp = NamedTempFile::new().unwrap();
         let conn = open(tmp.path()).expect("open");
-        write_manifest(&conn, "model-a", Some("sha-a"), &[]).expect("manifest");
+        write_manifest(&conn, None, "model-a", Some("sha-a"), &[]).expect("manifest");
 
         let err = check_index_fresh(&conn, "model-a", Some("sha-b"), false).unwrap_err();
         assert_eq!(
@@ -652,6 +837,7 @@ mod tests {
             source_hash: None,
             chunk_index: 0,
             parent_id: None,
+            ..Default::default()
         };
         upsert(&conn, &doc, &mock_vector("a")).unwrap_err();
         let n: i64 = conn

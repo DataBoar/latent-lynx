@@ -75,10 +75,11 @@ A M2 e a M3 podem andar em paralelo depois da M1. A M4 vem depois da M3.
 - A sequência com os consumidores está em `docs/PLAN_BESTIAIS_INTEGRATION.md`. Pe, Pf e a premissa do selo da M3.3 continuam com o operador.
 
 ### M6: recuperação contextual sob orçamento (issue #72)
-*Plano em `docs/PLAN_CONTEXT_RETRIEVAL_BUDGET.md`. Só a M6.1 está desenhada; o código espera o aceite do ADR-0013.*
+*Plano em `docs/PLAN_CONTEXT_RETRIEVAL_BUDGET.md`. ADR-0013 aceito em 2027-01-01.*
 - **M6.1** Contrato 2.0.0, plano, ADR-0013 e exemplos conferidos por teste. *(issue #73)*
 - **M6.3** Namespace, filtros, procedência e esquema 2 do índice. *(issue #75; depende de M6.1)*
-- **M6.2** Orçamento, perfis de contagem e seleção. *(issue #74; depende de M6.1 e, pela ordem proposta, de M6.3)*
+- **M6.2** Orçamento e seleção em bytes; falta a contagem em tokens. *(issue #74; depende da M6.3)*
+- **Pg (M6.2):** qual é o primeiro tokenizer-alvo? **Em aberto.** Precisa ser público, com licença compatível, e ser o do modelo que o TSP vai usar.
 
 ### M3: ingest do finding-set e digest Tortoise (issue #25)
 - **M3.1** `docs/PLAN_FINDING_SET_INGEST.md` e o desenho do contrato finding-set→JSONL, alinhado com o KP#321 e com o reaproveitamento do `ConvertTo-LynxJsonl.ps1`. *(R10, R13; depende de P3)*

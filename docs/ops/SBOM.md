@@ -9,6 +9,11 @@ O diretório `sbom/` contém dois arquivos JSON CycloneDX 1.5:
 
 Ambos são regenerados com `scripts/generate-sbom.sh` (sem opções para gerar os dois).
 
+O gerador recusa, com exit 1 e sem mudar os arquivos do `--out-dir`:
+
+- `argumento_invalido`: `--out-dir` vazio, ou `--manifest-path` com `../` através de um symlink (use o caminho sem `..`);
+- `normalize_failed`: o caminho local do projeto sobrou no resultado, literal ou percent-encoded (`/a b` como `/a%20b`).
+
 ## Gate de desatualização
 
 ```bash
