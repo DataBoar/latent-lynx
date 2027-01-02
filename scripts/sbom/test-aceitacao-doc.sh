@@ -55,5 +55,14 @@ caso PASSOU 'contêiner' 'O BUILD NÃO É ATESTADO.'
 caso PASSOU 'contêiner' 'Sai sem attestation.'
 caso PASSOU 'contêiner' 'O atestado fica para a M2.4.'
 
+# A negação vale para a oração dela, não para a linha inteira.
+caso FALHOU 'contêiner' 'O build é atestado, sem custo extra.'
+caso FALHOU 'contêiner' 'O build é atestado (sem custo extra).'
+caso FALHOU 'contêiner' 'O build não muda. O binário é atestado.'
+caso FALHOU 'contêiner' 'O build não muda; o binário é atestado.'
+caso FALHOU 'contêiner' 'O build é atestado — sem custo extra.'
+caso PASSOU 'contêiner' 'O SBOM sai na Release, sem atestado.'
+caso PASSOU 'contêiner' 'O binário tem SBOM. O atestado fica para a M2.4, com a procedência.'
+
 echo "test-aceitacao-doc: $PASS passaram, $FAIL falharam"
 [ "$FAIL" -eq 0 ]

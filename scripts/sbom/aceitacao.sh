@@ -274,8 +274,10 @@ a2_3_3() {
     [ "$(sha "$adulterado")" != "$digest" ] || erro "binário adulterado confere com o SBOM"
 }
 
-# Mecânico: as partes exigidas estão lá, e toda linha que fala em atestado é uma
-# negação ou remete ao futuro. O sentido do texto o revisor confere lendo.
+# Mecânico: as partes exigidas estão lá, e toda oração que fala em atestado é uma
+# negação ou remete ao futuro. A oração é o trecho entre pontuações: um "sem" ou "não"
+# do outro lado de uma vírgula não conta. O ponto de "M2.4" não separa. O sentido do
+# texto o revisor confere lendo.
 a2_3_4() {
     local doc=docs/ops/SBOM.md termo
     [ -f "$doc" ] || { erro "$doc não existe"; return 1; }
@@ -283,8 +285,9 @@ a2_3_4() {
         'sbom-runtime\.cdx\.json' 'sbom-application\.cdx\.json'; do
         grep -qiE "$termo" "$doc" || { erro "$doc não cita '$termo'"; return 1; }
     done
-    if grep -iE 'attest|(\b|_)atest' "$doc" | grep -viE 'n(ã|Ã)o|nem |sem |ainda|futur|M2\.4'; then
-        erro "as linhas acima falam em atestado sem negar"
+    if sed -E 's/[,;:()!?]|\.([^[:alnum:]]|$)|—|–| - /\n/g' "$doc" |
+        grep -iE 'attest|(\b|_)atest' | grep -viE 'n(ã|Ã)o|nem |sem |ainda|futur|M2\.4'; then
+        erro "as orações acima falam em atestado sem negar"
     fi
 }
 

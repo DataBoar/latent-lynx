@@ -39,7 +39,7 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         --out-dir)
-            [ $# -ge 2 ] || fatal argumento_invalido "--out-dir precisa de um valor"
+            [ -n "${2:-}" ] || fatal argumento_invalido "--out-dir precisa de um valor"
             out_dir="$2"
             out_dir_given=1
             shift 2
@@ -68,6 +68,14 @@ case $manifest in
     /*) ;;
     *) manifest="$PWD/$manifest" ;;
 esac
+
+# O cargo resolve ".." no texto do caminho, e o sistema resolve depois do symlink:
+# quando os dois discordam, são dois Cargo.toml diferentes (D2.2-18). O cd -L faz a
+# conta do cargo. Pasta inexistente passa aqui e cai no erro do cargo metadata.
+mdir=$(dirname -- "$manifest")
+if [ "$(cd -L -- "$mdir" 2>/dev/null && pwd -P)" != "$(cd -P -- "$mdir" 2>/dev/null && pwd -P)" ]; then
+    fatal argumento_invalido "--manifest-path com \"..\" através de um symlink; use o caminho sem \"..\": $manifest"
+fi
 
 # Temporários: o arquivo lateral do cargo-cyclonedx (ao lado do Cargo.toml), o
 # temporário normalizado das dependências, o temporário do documento do binário
@@ -246,7 +254,6 @@ root_ver=$(jq -r --arg id "$root_id" '.packages[] | select(.id == $id) | .versio
 
 # Passo 5: a ferramenta, com o ambiente fixado, escreve <base>.json ao lado do
 # Cargo.toml; o trap apaga.
-mdir=$(dirname -- "$manifest")
 base=".sbom-gen-$$"
 side_json="$mdir/$base.json"
 if ! (cd "$mdir" && CARGO_NET_OFFLINE=true SOURCE_DATE_EPOCH=0 \
@@ -284,6 +291,17 @@ fi
 # Qualquer string que ainda contenha o workspace_root é falha.
 if grep -qF -- "$ws" "$out_tmp"; then
     fatal normalize_failed "workspace_root sobrou na normalização"
+fi
+# O mesmo caminho percent-encoded, como o cargo o grava no id de uma dependência
+# local ("/a b" vira "/a%20b"): os dois lados são comparados já em @uri, e o "%25XX",
+# que é um escape que já estava na string, volta a "%XX". Erro do jq também é falha.
+if ! jq -e --arg ws "$ws" '
+    ($ws | @uri) as $enc
+    | all(.. | strings | select(contains("%"));
+        @uri | gsub("%25(?<h>[0-9A-Fa-f]{2})"; "%" + (.h | ascii_upcase))
+        | contains($enc) | not)
+    ' "$out_tmp" >/dev/null; then
+    fatal normalize_failed "workspace_root percent-encoded sobrou na normalização"
 fi
 
 # Passo 7: só no fim os dois mv, o do binário primeiro. Qualquer falha antes
