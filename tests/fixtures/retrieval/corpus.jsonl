@@ -1,80 +1,200 @@
-{"id": "r001", "excerpt": "O T14 roda Ubuntu 24.04 com kernel 6.8, btrfs com subvolumes @, @home, @var_log, @snapshots e swapfile em @swap."}
-{"id": "r002", "excerpt": "O L14 estava em RMA desde julho; o T14 assumiu como máquina principal de desenvolvimento com a mesma configuração de partições."}
-{"id": "r003", "excerpt": "Snapshots btrfs são feitos pelo snapper a cada hora e antes de cada atualização de pacote; retenção de 7 diários, 4 semanais, 3 mensais."}
-{"id": "r004", "excerpt": "O swapfile de 8 GiB fica em @swap com compressão zstd:1; o sistema nunca hiberna, só suspende para RAM."}
-{"id": "r005", "excerpt": "O disco NVMe de 1 TiB tem 620 GiB livres após podman images, caches do cargo e ~/.cache do browser; btrfs-unalloc-guard monitora espaço não alocado."}
-{"id": "r006", "excerpt": "A latitude 7430 roda Alpine Linux em container podman rootless para builds reproduzíveis; compartilha /src via bind mount."}
-{"id": "r007", "excerpt": "O pi3b serve como watchdog de rede: ping a cada 30 s para o gateway e reinicia a interface Wi-Fi se perder 3 seguidos."}
-{"id": "r008", "excerpt": "O alpine-emachines compila kernels customizados para o T14 com config minimalista; artefatos vão para o cache do cargo via NFS."}
-{"id": "r009", "excerpt": "O T14 tem duas partições EFI: uma ativa e uma reserva; o grub.cfg aponta para a ativa e o script de rollback troca a flag de boot."}
-{"id": "r010", "excerpt": "O podman no T14 roda em rootless com cgroup v2; limites de memória e CPU são definidos via systemd --user slices."}
-{"id": "r011", "excerpt": "O cache do cargo em ~/.cargo/registry ocupa 45 GiB; o script de limpeza remove crates não usados há 90 dias preservando o index."}
-{"id": "r012", "excerpt": "O /var/log é subvolume separado para que logs de journald e podman não encham a raiz; rotação semanal com compressão."}
-{"id": "r013", "excerpt": "O script btrfs-unalloc-guard alerta quando espaço não alocado cai abaixo de 50 GiB; já evitou duas vezes o ENOSPC no T14."}
-{"id": "r014", "excerpt": "O T14 usa systemd-homed para o usuário fabio; o home fica em @home com quota de 500 GiB e backup via borg para o NAS."}
-{"id": "r015", "excerpt": "O kernel 6.8 habilita btrfs zstd:1 por padrão; a compressão reduziu o uso de disco do @ em 38% comparado a lzo."}
-{"id": "r016", "excerpt": "O git no T14 usa commit.gpgsign=true com chave Ed25519 em YubiKey; o gpg-agent roda via systemd --user socket."}
-{"id": "r017", "excerpt": "O workflow de PR exige check-all.sh com saída 0 no SHA exato; falha de infra no runner reexecuta só o job uma vez."}
-{"id": "r018", "excerpt": "O padrão de branch é tarefa/<ID>-<slug>; o commit de teste vem antes do feat, e o revisor roda o commit test para ver falhar."}
-{"id": "r019", "excerpt": "O hook guard-tmp-worktree barra git worktree add; isolamento é feito por branch no clone canônico com git switch -c."}
-{"id": "r020", "excerpt": "O teto de duas tentativas vale para falha transitória; erro determinístico não se repete, corrige a causa ou para e avisa."}
-{"id": "r021", "excerpt": "O CI gasta minutos da org a cada reexecução; remendo frágil não vale, o conserto tem de ser estrutural no código."}
-{"id": "r022", "excerpt": "O PR não abre em draft; trabalho em andamento fica em commit local sem PR até check-all.sh inteiro passar."}
-{"id": "r023", "excerpt": "A fila temática vira uma PR épica; nunca instruir uma PR por issue individual do mesmo tema."}
-{"id": "r024", "excerpt": "O revisor publica a revisão no PR e devolve veredito, bloqueantes e sugestões com arquivo e linha."}
-{"id": "r025", "excerpt": "O merge usa gh pr merge --merge nunca squash; o squash apaga a ordem dos commits que mostra o TDD."}
-{"id": "r026", "excerpt": "O project-manager decide qual tarefa liberar; dev só começa com rótulo pronta-para-dev na issue."}
-{"id": "r027", "excerpt": "O desenho do arquiteto guia o TDD; se estiver errado ou incompleto, o dev para e avisa em vez de improvisar."}
-{"id": "r028", "excerpt": "O QA escreve testes de aceitação antes da implementação; o dev só tira a marca de pendente dos testes da tarefa."}
-{"id": "r029", "excerpt": "O contrato da API é documentado para o frontend-dev-senior igual ao desenho; área ux não mexe no backend."}
-{"id": "r030", "excerpt": "O lint-here roda antes de editar e antes de entregar; LINT_HERE_EXIT na descrição do PR prova ausência de falha nova."}
-{"id": "r031", "excerpt": "O CI roda scripts/check-all.sh completo antes de push; nunca reexecutar só o teste que caiu."}
-{"id": "r032", "excerpt": "O runner do GitHub Actions tem DNS instável; issue estrutural aberta para migração para runner self-hosted."}
-{"id": "r033", "excerpt": "A cota de Actions minutes da org foi 74,5% consumida por 4 PRs micro de um tema só em 8 dias."}
-{"id": "r034", "excerpt": "O build matrix do keen-platypus roda toolchains do zero a cada PR; custo fixo por PR, não por tamanho de diff."}
-{"id": "r035", "excerpt": "O script check-all.sh inclui cargo test, cargo clippy -D warnings, cargo fmt --check e testes com pesos."}
-{"id": "r036", "excerpt": "O modelo padrão do CI é o L6 via LYNX_MODEL_DIR; candidatos multilíngues entram via LYNX_RETRIEVAL_MODEL_DIRS."}
-{"id": "r037", "excerpt": "A licença do latent-lynx é BSD-3; o código é open-core, features comerciais entram em crate separado."}
-{"id": "r038", "excerpt": "O modelo all-MiniLM-L6-v2 é Apache-2.0; o paraphrase-multilingual-MiniLM-L12-v2 também Apache-2.0."}
-{"id": "r039", "excerpt": "O multilingual-e5-small é MIT; requer prefixos query: e passage: para consulta e documento respectivamente."}
-{"id": "r040", "excerpt": "O sha256 do model.safetensors identifica o bundle no registro; tokenizer.json e config.json são conferidos."}
-{"id": "r041", "excerpt": "Bundle desconhecido falha fechado com mensagem unknown model bundle e o sha256 dos pesos."}
-{"id": "r042", "excerpt": "O truncamento do L6 e L12 é 128 tokens; do e5 é 512 tokens com truncamento explícito no tokenizer."}
-{"id": "r043", "excerpt": "O index_manifest grava embed_model e embed_weights_sha256; schema version continua 1 sem mudança."}
-{"id": "r044", "excerpt": "Consulta com modelo diferente recusa stale_index:embedder_mismatch; hash diferente recusa weights_sha256_mismatch."}
-{"id": "r045", "excerpt": "Indexação em DB de outro modelo recusa index_model_mismatch:embedder sem flag para contornar."}
-{"id": "r046", "excerpt": "DB v0.1.0 com hash NULL e nome L6 abre e ganha o hash na próxima indexação com o mesmo modelo."}
-{"id": "r047", "excerpt": "O trait Embedder tem embed para documento e embed_query para consulta; prefixos entram por função pura prefixed."}
-{"id": "r048", "excerpt": "O run_query chama embed_query; run_index continua com embed; o MockEmbedder devolve o mesmo vetor nos dois."}
-{"id": "r049", "excerpt": "A suíte de retrieval usa corpus.jsonl, queries.jsonl e resultados.json versionados com sha256 dos arquivos."}
-{"id": "r050", "excerpt": "Métricas por fatia: recall@1, recall@5, mrr@10; executor indexa em DB temporário pela biblioteca."}
-{"id": "r051", "excerpt": "A regra de escolha exige +0,10 mrr@10 em pt-pt e en-pt, no máximo -0,05 em en-en e top 3 nas 4 queries issue-56."}
-{"id": "r052", "excerpt": "Entre elegíveis ganha maior média de mrr@10 em pt-pt e en-pt; empate ≤0,02 vai para L12 sem prefixos."}
-{"id": "r053", "excerpt": "O corpus tem 80 registros escritos para a suíte; 60 em pt-BR e 20 em inglês; temas do ecossistema do operador."}
-{"id": "r054", "excerpt": "Cada documento-alvo tem pelo menos dois vizinhos difíceis: mesmo tema, fato diferente, como nota vizinha do L6."}
-{"id": "r055", "excerpt": "As 4 consultas da issue entram com origem issue-56: 3 em en-pt e 1 em pt-pt, cada uma com alvo escrito para ela."}
-{"id": "r056", "excerpt": "Em pelo menos metade das consultas de cada fatia, nenhuma palavra de 5+ letras da consulta aparece no alvo."}
-{"id": "r057", "excerpt": "O corpus e as consultas congelam no primeiro commit da suíte; depois o PR não muda os dois arquivos."}
-{"id": "r058", "excerpt": "O canário de paridade usa cosseno ≥0,999 entre candle e sentence-transformers para cada modelo candidato."}
-{"id": "r059", "excerpt": "O registro KnownModel tem id, hf_repo, hf_revision, três sha256, max_tokens, query_prefix e passage_prefix."}
-{"id": "r060", "excerpt": "A carga do embedder em 5 passos: dir válido, arquivos existem, sha dos pesos no registro, sha tokenizer/config batem, carrega."}
-{"id": "r061", "excerpt": "The T14 runs Ubuntu 24.04 with kernel 6.8, btrfs with subvolumes @, @home, @var_log, @snapshots and swapfile in @swap."}
-{"id": "r062", "excerpt": "The L14 was in RMA since July; the T14 took over as main dev machine with the same partition layout."}
-{"id": "r063", "excerpt": "Btrfs snapshots are made by snapper hourly and before each package update; retention of 7 daily, 4 weekly, 3 monthly."}
-{"id": "r064", "excerpt": "The 8 GiB swapfile sits in @swap with zstd:1 compression; the system never hibernates, only suspends to RAM."}
-{"id": "r065", "excerpt": "The 1 TiB NVMe has 620 GiB free after podman images, cargo caches and browser ~/.cache; btrfs-unalloc-guard monitors unallocated space."}
-{"id": "r066", "excerpt": "The latitude 7430 runs Alpine Linux in rootless podman container for reproducible builds; shares /src via bind mount."}
-{"id": "r067", "excerpt": "The pi3b acts as network watchdog: ping every 30 s to gateway and restarts Wi-Fi interface if 3 consecutive lost."}
-{"id": "r068", "excerpt": "The alpine-emachines compiles custom kernels for T14 with minimal config; artifacts go to cargo cache via NFS."}
-{"id": "r069", "excerpt": "The T14 has two EFI partitions: one active and one reserve; grub.cfg points to active and rollback script swaps boot flag."}
-{"id": "r070", "excerpt": "Podman on T14 runs rootless with cgroup v2; memory and CPU limits set via systemd --user slices."}
-{"id": "r071", "excerpt": "The cargo cache in ~/.cargo/registry uses 45 GiB; cleanup script removes crates unused for 90 days preserving index."}
-{"id": "r072", "excerpt": "The /var/log is separate subvolume so journald and podman logs do not fill root; weekly rotation with compression."}
-{"id": "r073", "excerpt": "The btrfs-unalloc-guard script alerts when unallocated space drops below 50 GiB; already prevented ENOSPC twice on T14."}
-{"id": "r074", "excerpt": "The T14 uses systemd-homed for user fabio; home in @home with 500 GiB quota and borg backup to NAS."}
-{"id": "r075", "excerpt": "Kernel 6.8 enables btrfs zstd:1 by default; compression reduced @ disk usage by 38% compared to lzo."}
-{"id": "r076", "excerpt": "Git on T14 uses commit.gpgsign=true with Ed25519 key on YubiKey; gpg-agent runs via systemd --user socket."}
-{"id": "r077", "excerpt": "PR workflow requires check-all.sh exit 0 on exact SHA; infra failure on runner retries only the failed job once."}
-{"id": "r078", "excerpt": "Branch pattern is tarefa/<ID>-<slug>; test commit comes before feat, reviewer runs test commit to watch it fail."}
-{"id": "r079", "excerpt": "The guard-tmp-worktree hook blocks git worktree add; isolation uses branch in canonical clone with git switch -c."}
-{"id": "r080", "excerpt": "Two-attempt ceiling applies to transient failure; deterministic error does not repeat, fix cause or stop and report."}
+{"id": "r001", "idioma": "en", "excerpt": "Preview environments are destroyed when the pull request is closed or after forty-eight hours."}
+{"id": "r002", "idioma": "en", "excerpt": "Issue templates ask for the version, the steps to reproduce and the expected result."}
+{"id": "r003", "idioma": "pt", "excerpt": "A matriz de testes cobre as três últimas versões do interpretador; a mais antiga sai em janeiro."}
+{"id": "r004", "idioma": "pt", "excerpt": "O painel da equipe mostra a taxa de sucesso das últimas cem execuções."}
+{"id": "r005", "idioma": "pt", "excerpt": "O espelhamento protege contra a quebra de um disco, mas não contra exclusão acidental."}
+{"id": "r006", "idioma": "en", "excerpt": "Seed data covers three fictional companies."}
+{"id": "r007", "idioma": "pt", "excerpt": "O cabo do segundo andar é de categoria seis e chega a dez gigabits."}
+{"id": "r008", "idioma": "pt", "excerpt": "Cada ferramenta exposta ao modelo tem uma descrição de até três frases."}
+{"id": "r009", "idioma": "pt", "excerpt": "Visitantes usam uma rede sem fio própria, sem caminho até os servidores."}
+{"id": "r010", "idioma": "pt", "excerpt": "Segredos não ficam disponíveis para fluxos disparados por cópias externas do repositório."}
+{"id": "r011", "idioma": "en", "excerpt": "Cherry-picks to a maintenance branch must mention the original commit hash in the message."}
+{"id": "r012", "idioma": "pt", "excerpt": "O custo por tarefa é somado ao fim do dia, e passar de vinte reais pede justificativa."}
+{"id": "r013", "idioma": "pt", "excerpt": "O volume avisa quando chega a oitenta por cento; aos noventa, novas gravações de imagens são recusadas."}
+{"id": "r014", "idioma": "pt", "excerpt": "Sessões do painel expiram após vinte minutos sem uso."}
+{"id": "r015", "idioma": "pt", "excerpt": "Pedidos acima de cem por minuto recebem a resposta 429 e o tempo de espera."}
+{"id": "r016", "idioma": "pt", "excerpt": "Discos com mais de cinco anos de uso são trocados mesmo sem erros."}
+{"id": "r017", "idioma": "pt", "excerpt": "Só o coordenador cria outros agentes; os auxiliares devolvem o resultado e encerram."}
+{"id": "r018", "idioma": "pt", "excerpt": "Para desfazer uma mudança já integrada, cria-se um commit de reversão; reescrever o histórico compartilhado não é permitido."}
+{"id": "r019", "idioma": "en", "excerpt": "Retries wait twice as long each time, with some randomness added."}
+{"id": "r020", "idioma": "pt", "excerpt": "Números aleatórios para chaves vêm sempre do sistema operacional, não da biblioteca da linguagem."}
+{"id": "r021", "idioma": "pt", "excerpt": "O rebase é usado só em ramos pessoais, antes do primeiro pedido de revisão."}
+{"id": "r022", "idioma": "pt", "excerpt": "Falha crítica explorada ativamente precisa de correção em vinte e quatro horas; as demais seguem a fila normal."}
+{"id": "r023", "idioma": "pt", "excerpt": "Pacotes maiores que o permitido pelo túnel causavam páginas que abriam pela metade; a correção foi reduzir o tamanho máximo."}
+{"id": "r024", "idioma": "en", "excerpt": "IPv6 is enabled on every public service."}
+{"id": "r025", "idioma": "pt", "excerpt": "Arquivos apagados continuam ocupando espaço enquanto existir um instantâneo que aponte para eles."}
+{"id": "r026", "idioma": "pt", "excerpt": "Os pedidos repetidos ao modelo usam o prefixo em cache para sair mais baratos."}
+{"id": "r027", "idioma": "pt", "excerpt": "O gancho local de pré-commit roda o formatador e recusa espaços no fim da linha."}
+{"id": "r028", "idioma": "pt", "excerpt": "A memória de longo prazo guarda decisões, e não transcrições."}
+{"id": "r029", "idioma": "pt", "excerpt": "Estatísticas do otimizador são atualizadas após cargas grandes."}
+{"id": "r030", "idioma": "pt", "excerpt": "Avisos do compilador são tratados como erro."}
+{"id": "r031", "idioma": "pt", "excerpt": "Depois de oito tentativas sem sucesso, a tarefa volta para uma pessoa, com a evidência do que falhou."}
+{"id": "r032", "idioma": "pt", "excerpt": "Identificadores públicos são aleatórios, para ninguém adivinhar o próximo cadastro."}
+{"id": "r033", "idioma": "pt", "excerpt": "O resolvedor local bloqueia domínios de propaganda e rastreamento para todos os aparelhos."}
+{"id": "r034", "idioma": "en", "excerpt": "Export rules require a notice before shipping strong encryption to some countries."}
+{"id": "r035", "idioma": "pt", "excerpt": "A publicação do pacote exige aprovação manual de duas pessoas no ambiente de produção."}
+{"id": "r036", "idioma": "pt", "excerpt": "Arquivos binários acima de dez megabytes ficam no armazenamento LFS, fora do histórico normal."}
+{"id": "r037", "idioma": "en", "excerpt": "Large transfers are limited to half the bandwidth during office hours."}
+{"id": "r038", "idioma": "pt", "excerpt": "O teste de invasão anual é feito por uma empresa diferente a cada vez."}
+{"id": "r039", "idioma": "pt", "excerpt": "A configuração do comutador é salva em texto e versionada."}
+{"id": "r040", "idioma": "pt", "excerpt": "O acesso remoto passa por um túnel cifrado; nenhuma porta de terminal fica aberta para a internet."}
+{"id": "r041", "idioma": "pt", "excerpt": "Tabelas de eventos são divididas por mês."}
+{"id": "r042", "idioma": "pt", "excerpt": "Senhas são guardadas com uma função lenta e um sal por usuário."}
+{"id": "r043", "idioma": "en", "excerpt": "Null means unknown; an empty string means the person declined to answer."}
+{"id": "r044", "idioma": "en", "excerpt": "Crash dumps are scrubbed before they leave the customer site."}
+{"id": "r045", "idioma": "pt", "excerpt": "O modelo de ameaças é revisto quando surge uma integração nova."}
+{"id": "r046", "idioma": "pt", "excerpt": "Executores próprios são recriados a cada trabalho, para que nada de uma execução vaze para a seguinte."}
+{"id": "r047", "idioma": "en", "excerpt": "Feature flags that weaken protection need an expiry date."}
+{"id": "r048", "idioma": "en", "excerpt": "The backup drive is mounted read-only except during the nightly job, so malware cannot encrypt it."}
+{"id": "r049", "idioma": "en", "excerpt": "The laptop battery drains faster while the indexer scans large folders."}
+{"id": "r050", "idioma": "pt", "excerpt": "O resumo SHA-1 só é aceito para identificar arquivos antigos, nunca para provar autenticidade."}
+{"id": "r051", "idioma": "pt", "excerpt": "O registro de auditoria é gravado em local que os administradores não conseguem alterar."}
+{"id": "r052", "idioma": "pt", "excerpt": "Imagens de contêiner sem uso há um mês são removidas por uma tarefa agendada."}
+{"id": "r053", "idioma": "en", "excerpt": "Tokens are compared in constant time to avoid leaking how many characters match."}
+{"id": "r054", "idioma": "pt", "excerpt": "Se o enlace principal cai, o tráfego passa para a rede celular em menos de um minuto."}
+{"id": "r055", "idioma": "pt", "excerpt": "Comentários de revisão marcados como sugestão não impedem a mesclagem."}
+{"id": "r056", "idioma": "pt", "excerpt": "O computador portátil travou por falta de espaço: os arquivos temporários nunca eram limpos."}
+{"id": "r057", "idioma": "pt", "excerpt": "Consulta que passa de dois segundos vai para um registro de lentidão, lido toda segunda-feira."}
+{"id": "r058", "idioma": "pt", "excerpt": "Mensagens que pedem pagamento urgente devem ser confirmadas por telefone."}
+{"id": "r059", "idioma": "en", "excerpt": "Uploads are stored in an object bucket, and the table keeps only the path."}
+{"id": "r060", "idioma": "pt", "excerpt": "O contrato de colaboração transfere o direito de relicenciar as contribuições."}
+{"id": "r061", "idioma": "en", "excerpt": "Security training is repeated every year and takes forty minutes."}
+{"id": "r062", "idioma": "pt", "excerpt": "A réplica de leitura pode ficar até cinco segundos atrasada."}
+{"id": "r063", "idioma": "pt", "excerpt": "A troca do algoritmo de cifra exige um campo de versão no cabeçalho da mensagem."}
+{"id": "r064", "idioma": "pt", "excerpt": "O tempo de vida do registro de domínio baixa para cinco minutos um dia antes de trocar de endereço."}
+{"id": "r065", "idioma": "pt", "excerpt": "A ordem dos commits precisa mostrar o teste falhando antes da correção, então não se usa squash."}
+{"id": "r066", "idioma": "pt", "excerpt": "A cópia incremental transfere só os blocos alterados desde a última execução."}
+{"id": "r067", "idioma": "pt", "excerpt": "O arquivo que libera o uso do produto é assinado com um algoritmo resistente a computadores quânticos, e o programa confere a assinatura sem internet."}
+{"id": "r068", "idioma": "en", "excerpt": "Enum values are never reused after being retired."}
+{"id": "r069", "idioma": "pt", "excerpt": "O arquivo CODEOWNERS pede aprovação da equipe de dados quando um esquema muda."}
+{"id": "r070", "idioma": "pt", "excerpt": "Respostas do modelo em formato inválido são descartadas e pedidas de novo uma vez."}
+{"id": "r071", "idioma": "pt", "excerpt": "O banco de dados não entra na cópia por arquivo; ele é exportado antes, para o conteúdo ficar consistente."}
+{"id": "r072", "idioma": "pt", "excerpt": "O painel de administração só abre em computadores da empresa."}
+{"id": "r073", "idioma": "pt", "excerpt": "O monitor mede a perda de pacotes a cada dez segundos."}
+{"id": "r074", "idioma": "en", "excerpt": "The office has two access points per floor."}
+{"id": "r075", "idioma": "pt", "excerpt": "Caminhos recebidos no envio são normalizados e conferidos contra a pasta permitida."}
+{"id": "r076", "idioma": "pt", "excerpt": "A marca e o logotipo não são cobertos pela licença do código."}
+{"id": "r077", "idioma": "en", "excerpt": "Containers run as an unprivileged user with a read-only root filesystem."}
+{"id": "r078", "idioma": "pt", "excerpt": "Depois da publicação de uma versão, a etiqueta nunca é movida; um erro gera um número novo."}
+{"id": "r079", "idioma": "pt", "excerpt": "Registros excluídos recebem uma marca e só somem de verdade após sessenta dias."}
+{"id": "r080", "idioma": "en", "excerpt": "Revoked certificates are published in a list that clients refresh every six hours."}
+{"id": "r081", "idioma": "pt", "excerpt": "Conflitos em arquivos de trava de dependências se resolvem gerando o arquivo de novo, e não editando à mão."}
+{"id": "r082", "idioma": "pt", "excerpt": "O cache de compilação é invalidado quando o compilador ou o arquivo de dependências muda."}
+{"id": "r083", "idioma": "pt", "excerpt": "Chaves estrangeiras são obrigatórias, menos nas tabelas de importação."}
+{"id": "r084", "idioma": "pt", "excerpt": "Quem programa como prestador de serviço deve usar o agente de terminal homologado pela equipe de plataforma."}
+{"id": "r085", "idioma": "en", "excerpt": "Contributors sign off each commit to accept the certificate of origin."}
+{"id": "r086", "idioma": "pt", "excerpt": "O ramo principal só recebe código por mesclagem; envio direto é bloqueado até para administradores."}
+{"id": "r087", "idioma": "pt", "excerpt": "Falha de rede do executor permite repetir o trabalho uma única vez."}
+{"id": "r088", "idioma": "pt", "excerpt": "O índice de texto completo é refeito de madrugada."}
+{"id": "r089", "idioma": "en", "excerpt": "Lost hardware keys are replaced only after an in-person identity check."}
+{"id": "r090", "idioma": "pt", "excerpt": "A chave raiz fica num cofre sem rede, e só as intermediárias assinam no dia a dia."}
+{"id": "r091", "idioma": "pt", "excerpt": "Texto recuperado da web é tratado como dado, e instruções dentro dele são ignoradas."}
+{"id": "r092", "idioma": "en", "excerpt": "A canary receives five percent of the traffic for one hour before the full rollout."}
+{"id": "r093", "idioma": "pt", "excerpt": "O carimbo de tempo da assinatura vem de uma autoridade externa."}
+{"id": "r094", "idioma": "pt", "excerpt": "Entrada de usuário que vira comando é passada como lista de argumentos, sem interpretador no meio."}
+{"id": "r095", "idioma": "en", "excerpt": "Idle connections close after seventy-five seconds to free memory."}
+{"id": "r096", "idioma": "pt", "excerpt": "Todas as datas são gravadas em horário universal e convertidas só na tela."}
+{"id": "r097", "idioma": "pt", "excerpt": "A pasta de downloads é esvaziada todo domingo, exceto os itens marcados."}
+{"id": "r098", "idioma": "pt", "excerpt": "As cópias de segurança são cifradas antes de sair da máquina, com uma chave que o provedor não conhece."}
+{"id": "r099", "idioma": "pt", "excerpt": "O relatório de cobertura é informativo e não reprova a esteira."}
+{"id": "r100", "idioma": "en", "excerpt": "Jobs print the exact tool versions in their first step."}
+{"id": "r101", "idioma": "en", "excerpt": "The bug bounty excludes denial-of-service reports."}
+{"id": "r102", "idioma": "pt", "excerpt": "A construção da imagem de contêiner usa duas etapas, e a final não tem compilador."}
+{"id": "r103", "idioma": "pt", "excerpt": "O relato de falha recebido de fora ganha resposta em dois dias úteis e crédito público, se a pessoa quiser."}
+{"id": "r104", "idioma": "pt", "excerpt": "Imagens e ícones usados na documentação precisam de atribuição ao autor no rodapé."}
+{"id": "r105", "idioma": "pt", "excerpt": "A rotina guarda dez cópias diárias, cinco semanais e vinte e quatro mensais."}
+{"id": "r106", "idioma": "pt", "excerpt": "Pedidos de revisão com mais de quatrocentas linhas alteradas voltam para quem abriu, para serem divididos em partes menores."}
+{"id": "r107", "idioma": "pt", "excerpt": "Teste que falha de forma intermitente vai para quarentena por no máximo duas semanas, com um responsável."}
+{"id": "r108", "idioma": "pt", "excerpt": "Mensagens de commit seguem o formato tipo, escopo e descrição no imperativo, com até setenta e dois caracteres na primeira linha."}
+{"id": "r109", "idioma": "pt", "excerpt": "Pedido de integração só é aberto quando está completo; abrir em forma de rascunho é proibido."}
+{"id": "r110", "idioma": "pt", "excerpt": "Bibliotecas sob licença recíproca forte não podem ser ligadas ao produto vendido."}
+{"id": "r111", "idioma": "en", "excerpt": "Every claim in a report must link to the command output that supports it."}
+{"id": "r112", "idioma": "pt", "excerpt": "O arquivo de troca foi reduzido depois da ampliação da memória."}
+{"id": "r113", "idioma": "en", "excerpt": "The font bundled with the installer allows embedding but not resale."}
+{"id": "r114", "idioma": "pt", "excerpt": "Contas de quem sai da equipe são desativadas no mesmo dia."}
+{"id": "r115", "idioma": "pt", "excerpt": "As ações de terceiros são fixadas pelo hash do commit, nunca por etiqueta."}
+{"id": "r116", "idioma": "en", "excerpt": "New skills are tested against ten sample requests before being shared."}
+{"id": "r117", "idioma": "pt", "excerpt": "O relógio das máquinas vem de dois servidores de tempo próprios."}
+{"id": "r118", "idioma": "pt", "excerpt": "A restauração completa é ensaiada a cada trimestre em uma máquina vazia, e o tempo gasto é anotado."}
+{"id": "r119", "idioma": "pt", "excerpt": "Os testes de integração sobem um banco descartável por execução."}
+{"id": "r120", "idioma": "pt", "excerpt": "Comando destrutivo exige confirmação humana, mesmo no modo automático."}
+{"id": "r121", "idioma": "en", "excerpt": "Secrets are injected into the tool process and never appear in the model input."}
+{"id": "r122", "idioma": "pt", "excerpt": "A compressão do sistema de arquivos economiza cerca de um terço nas pastas de texto."}
+{"id": "r123", "idioma": "pt", "excerpt": "O canal do rádio é escolhido à mão, porque o modo automático mudava no meio do dia."}
+{"id": "r124", "idioma": "en", "excerpt": "An alert fires if no successful backup was recorded in the last thirty-six hours."}
+{"id": "r125", "idioma": "pt", "excerpt": "As avaliações do agente usam trinta casos fixos, revistos a cada semestre."}
+{"id": "r126", "idioma": "en", "excerpt": "Release note drafts are written by whoever merges the last change of the milestone."}
+{"id": "r127", "idioma": "pt", "excerpt": "Câmeras e lâmpadas ficam num segmento que não inicia conexões com os computadores."}
+{"id": "r128", "idioma": "en", "excerpt": "Generated files are committed only for the public API client; everything else is rebuilt."}
+{"id": "r129", "idioma": "pt", "excerpt": "Portas sem uso no comutador ficam desligadas."}
+{"id": "r130", "idioma": "en", "excerpt": "Vacuum runs when a tenth of the rows are dead."}
+{"id": "r131", "idioma": "en", "excerpt": "Each worker edits a disjoint set of files, so results can be joined without conflicts."}
+{"id": "r132", "idioma": "pt", "excerpt": "Cada trabalho declara as permissões mínimas do token no topo do arquivo."}
+{"id": "r133", "idioma": "en", "excerpt": "Third-party notices are generated at build time and shipped next to the executable."}
+{"id": "r134", "idioma": "en", "excerpt": "Voice notes are transcribed on the device and deleted right after."}
+{"id": "r135", "idioma": "pt", "excerpt": "As licenças comerciais vencem em um ano e têm trinta dias de tolerância."}
+{"id": "r136", "idioma": "en", "excerpt": "Sales charts read from a nightly aggregate instead of scanning the raw table."}
+{"id": "r137", "idioma": "en", "excerpt": "Concurrency is limited to one deployment per service; later ones wait in line."}
+{"id": "r138", "idioma": "pt", "excerpt": "Valores em dinheiro são guardados em centavos, como número inteiro."}
+{"id": "r139", "idioma": "pt", "excerpt": "O banco de testes usa nomes fictícios gerados por uma semente fixa."}
+{"id": "r140", "idioma": "pt", "excerpt": "Cada projeto tem uma cota de duzentos gigabytes no servidor de arquivos."}
+{"id": "r141", "idioma": "pt", "excerpt": "Registros de acesso não podem conter documento, telefone nem endereço completo."}
+{"id": "r142", "idioma": "pt", "excerpt": "As chaves de sessão são trocadas a cada hora, então um vazamento expõe pouco tráfego."}
+{"id": "r143", "idioma": "pt", "excerpt": "Conta sem segundo fator é suspensa depois de sete dias."}
+{"id": "r144", "idioma": "pt", "excerpt": "Todo arquivo de código começa com o identificador curto da licença."}
+{"id": "r145", "idioma": "pt", "excerpt": "A temperatura é zero nas tarefas de extração de dados."}
+{"id": "r146", "idioma": "en", "excerpt": "A review request expires after three working days and is then reassigned to another maintainer."}
+{"id": "r147", "idioma": "pt", "excerpt": "O disco do servidor de imagens encheu por causa de registros de acesso sem rotação."}
+{"id": "r148", "idioma": "pt", "excerpt": "Quem revisa um pedido não pode ser a mesma pessoa que o mescla."}
+{"id": "r149", "idioma": "en", "excerpt": "Restoring a single folder takes about ten minutes through the web console."}
+{"id": "r150", "idioma": "pt", "excerpt": "O agente para e pergunta quando a ordem tem duas leituras possíveis."}
+{"id": "r151", "idioma": "pt", "excerpt": "O agente revisor trabalha com uma ferramenta que só permite leitura."}
+{"id": "r152", "idioma": "pt", "excerpt": "O uso do modelo de linguagem em produtos pagos depende de autorização por escrito."}
+{"id": "r153", "idioma": "pt", "excerpt": "A varredura de dependências vulneráveis roda todo dia e abre uma tarefa por pacote afetado."}
+{"id": "r154", "idioma": "pt", "excerpt": "O dicionário de dados é gerado a partir dos comentários das colunas."}
+{"id": "r155", "idioma": "pt", "excerpt": "Ramos sem atividade há noventa dias são apagados por uma rotina mensal, com aviso ao autor uma semana antes."}
+{"id": "r156", "idioma": "pt", "excerpt": "Etiquetas de versão são assinadas pelo responsável da entrega."}
+{"id": "r157", "idioma": "pt", "excerpt": "Os artefatos de cada execução são guardados por catorze dias e depois apagados."}
+{"id": "r158", "idioma": "pt", "excerpt": "Os nomes internos terminam num domínio reservado, que não existe na internet."}
+{"id": "r159", "idioma": "pt", "excerpt": "Assinaturas de pacotes usam curvas elípticas e são conferidas na instalação."}
+{"id": "r160", "idioma": "en", "excerpt": "Two writers on the same row are detected through a version column, and the second one retries."}
+{"id": "r161", "idioma": "en", "excerpt": "Static content is served from the edge for a week unless its name changes."}
+{"id": "r162", "idioma": "en", "excerpt": "A smaller model handles classification, and the large one is kept for planning."}
+{"id": "r163", "idioma": "en", "excerpt": "Build numbers come from the commit count, so they always increase."}
+{"id": "r164", "idioma": "pt", "excerpt": "O histórico da conversa é resumido quando ocupa três quartos da janela do modelo."}
+{"id": "r165", "idioma": "pt", "excerpt": "Uma credencial vazada é revogada primeiro e investigada depois."}
+{"id": "r166", "idioma": "pt", "excerpt": "A coluna nova entra primeiro aceitando vazio; a obrigatoriedade só vem depois do preenchimento."}
+{"id": "r167", "idioma": "pt", "excerpt": "Privilégio de administrador é concedido por quatro horas e expira sozinho."}
+{"id": "r168", "idioma": "pt", "excerpt": "Cada migração tem um passo de volta testado antes de ir para produção."}
+{"id": "r169", "idioma": "pt", "excerpt": "Impressoras e servidores recebem endereço reservado; o resto pega o que estiver livre."}
+{"id": "r170", "idioma": "en", "excerpt": "The external vendor receives a weekly summary of agent activity."}
+{"id": "r171", "idioma": "en", "excerpt": "Tool calls time out after two minutes unless the task says otherwise."}
+{"id": "r172", "idioma": "en", "excerpt": "Camera footage is overwritten after thirty days unless someone marks the clip."}
+{"id": "r173", "idioma": "en", "excerpt": "Dual licensing lets companies buy an exception to the public terms."}
+{"id": "r174", "idioma": "pt", "excerpt": "O endereço de e-mail é comparado sem distinguir maiúsculas, com um índice próprio."}
+{"id": "r175", "idioma": "pt", "excerpt": "Uma checagem mensal relê todos os blocos e compara com as somas de verificação, para achar corrupção silenciosa."}
+{"id": "r176", "idioma": "en", "excerpt": "Five wrong passwords lock the account for fifteen minutes."}
+{"id": "r177", "idioma": "en", "excerpt": "The linter runs only on changed files locally and on the whole tree in the pipeline."}
+{"id": "r178", "idioma": "pt", "excerpt": "Mudança só em documentação pula a compilação e roda apenas o verificador de links."}
+{"id": "r179", "idioma": "en", "excerpt": "Badges on the front page show the status of the default branch only."}
+{"id": "r180", "idioma": "en", "excerpt": "Firewall rules carry the name of the person who asked for them."}
+{"id": "r181", "idioma": "en", "excerpt": "Only the proxy terminates TLS; traffic behind it stays on a private segment."}
+{"id": "r182", "idioma": "pt", "excerpt": "O balanceador tira do ar a instância que falha em três checagens seguidas."}
+{"id": "r183", "idioma": "en", "excerpt": "Merge queue entries run in groups of five, and one failure sends the whole group back."}
+{"id": "r184", "idioma": "en", "excerpt": "Cross-origin requests are accepted only from the two official front ends."}
+{"id": "r185", "idioma": "en", "excerpt": "Deduplication is turned off for encrypted volumes because it saves nothing there."}
+{"id": "r186", "idioma": "en", "excerpt": "Webhooks without a valid signature are dropped before parsing."}
+{"id": "r187", "idioma": "pt", "excerpt": "Anexos com macros são bloqueados no correio."}
+{"id": "r188", "idioma": "en", "excerpt": "Search results are paged with a cursor, not with an offset."}
+{"id": "r189", "idioma": "pt", "excerpt": "Submódulos foram trocados por pacotes versionados, porque clones recursivos falhavam com frequência."}
+{"id": "r190", "idioma": "pt", "excerpt": "O certificado do servidor é renovado sozinho trinta dias antes do vencimento."}
+{"id": "r191", "idioma": "en", "excerpt": "Old phones are wiped and donated at the end of the year."}
+{"id": "r192", "idioma": "pt", "excerpt": "Quem escreve o código não pode ser o mesmo modelo que o avalia."}
+{"id": "r193", "idioma": "pt", "excerpt": "O limite é de quarenta conexões por serviço, com uma fila para o excedente."}
+{"id": "r194", "idioma": "pt", "excerpt": "Tarefas longas rodam em segundo plano e avisam quando terminam."}
+{"id": "r195", "idioma": "pt", "excerpt": "Dados de teste publicados por terceiros ficam numa pasta separada, com a licença original."}
+{"id": "r196", "idioma": "pt", "excerpt": "Transações longas são encerradas depois de trinta segundos."}
+{"id": "r197", "idioma": "pt", "excerpt": "A suíte completa leva onze minutos; se passar de quinze, alguém precisa dividir os testes em grupos."}
+{"id": "r198", "idioma": "pt", "excerpt": "O agendamento noturno roda os testes de desempenho numa máquina dedicada."}
+{"id": "r199", "idioma": "pt", "excerpt": "O nome do ramo começa com o número da tarefa, seguido de um resumo curto com hífens."}
+{"id": "r200", "idioma": "pt", "excerpt": "Duas cópias ficam em mídias diferentes, e uma terceira fica em outra cidade."}

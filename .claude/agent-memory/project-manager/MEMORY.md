@@ -1,4 +1,5 @@
-- [Estado do projeto](project_estado.md) — v0.1.0 publicada 2026-12-08 (tag no 7faf8c8); pendências pós-Release
+- [Estado do projeto](project_estado.md) — 2027-01-02: M6 na main, suíte v2 na PR #90, fila e pendências do operador
+- [Rituais do PM](feedback_rituais_pm.md) — abrir, despachar, medir sem viciar, publicar e fechar
 - [Persona no opencode](feedback_oc_persona.md) — shift+tab para backend-dev-senior antes do /goal
 - [PR único](feedback_epic_pr.md) — UM PR aberto, vários commits por assunto; nunca PR por issue ou milestone
 - [Rumo à Release](feedback_rumo_release.md) — objetivo único v0.1.0, código antes de papel, relato em 3 linhas

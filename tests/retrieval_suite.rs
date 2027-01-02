@@ -1,15 +1,17 @@
-//! Retrieval suite with weights (D5.1-4) and model registry/loading with weights (D5.1-6 to D5.1-8, D5.1-11, D5.1-12).
+//! Retrieval suite with weights (D5.1-4, D5.3-7 and D5.3-8) and model registry/loading with weights (D5.1-6 to D5.1-8, D5.1-11, D5.1-12).
 //!
 //! Requires `--features candle` and model directories via `LYNX_RETRIEVAL_MODEL_DIRS`
 //! (colon-separated) or `LYNX_MODEL_DIR` / `LYNX_MODEL_DIR_ALT`. Without model dirs, prints
 //! skip message and returns. With `LYNX_RETRIEVAL_REPORT=<file>`, writes measured resultados.json
-//! (baseline only, escolhido: null, both sha256) and does not compare against existing file.
+//! (only the models of this run, both sha256) and does not compare against existing file.
+//! With the L6 and another model in the same run, prints per slice how many queries got better
+//! and worse than the L6.
 
 mod retrieval_comum;
 use latent_lynx::embed::{known_model_by_safetensors_sha256, make_embedder, Embedder};
 use retrieval_comum::{
-    compute_all_metrics, load_corpus, load_queries, load_resultados, no_top_3, run_executor,
-    sha256_file,
+    compute_all_metrics, load_corpus, load_queries, load_resultados, melhoraram_pioraram,
+    montar_relatorio, no_top_3, run_executor, sha256_file, FOLGA, L6_ID,
 };
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -36,6 +38,7 @@ fn retrieval_suite_reproduces_recorded_numbers() {
 
     // Collect all metrics first
     let mut all_metrics = std::collections::HashMap::new();
+    let mut all_rankings = std::collections::BTreeMap::new();
 
     for dir in &dirs {
         // Identify model by embedder.name() (registry will be implemented in D5.1-6)
@@ -46,7 +49,8 @@ fn retrieval_suite_reproduces_recorded_numbers() {
         let rankings = run_executor(dir, &queries, &corpus);
         let metrics = compute_all_metrics(&queries, &rankings);
 
-        all_metrics.insert(model_name, metrics.clone());
+        all_metrics.insert(model_name.clone(), metrics.clone());
+        all_rankings.insert(model_name, rankings);
 
         if report_path.is_none() {
             // Verify mode: compare against recorded numbers immediately
@@ -61,10 +65,17 @@ fn retrieval_suite_reproduces_recorded_numbers() {
 
             let recorded = &resultados.modelos[model_name];
 
-            // Each metric within 1/n of recorded value
-            let tolerance_pt = 1.0 / recorded.pt_pt.n as f64;
-            let tolerance_en_pt = 1.0 / recorded.en_pt.n as f64;
-            let tolerance_en_en = 1.0 / recorded.en_en.n as f64;
+            assert_eq!(
+                [metrics.pt_pt.n, metrics.en_pt.n, metrics.en_en.n],
+                [recorded.pt_pt.n, recorded.en_pt.n, recorded.en_en.n],
+                "{}: queries per slice differ from recorded",
+                model_name
+            );
+
+            // Each metric within 1/n (one query) of recorded value
+            let tolerance_pt = 1.0 / recorded.pt_pt.n as f64 + FOLGA;
+            let tolerance_en_pt = 1.0 / recorded.en_pt.n as f64 + FOLGA;
+            let tolerance_en_en = 1.0 / recorded.en_en.n as f64 + FOLGA;
 
             assert!(
                 (metrics.pt_pt.recall_at_1 - recorded.pt_pt.recall_at_1).abs() <= tolerance_pt,
@@ -130,14 +141,21 @@ fn retrieval_suite_reproduces_recorded_numbers() {
         }
     }
 
+    // Aggregates only: nothing per query
+    for (model_name, rankings) in all_rankings.iter().filter(|(id, _)| *id != L6_ID) {
+        let Some(l6) = all_rankings.get(L6_ID) else {
+            eprintln!("{model_name}: L6 not in this run, better/worse NOT counted");
+            continue;
+        };
+        for (fatia, melhor, pior) in melhoraram_pioraram(&queries, l6, rankings) {
+            eprintln!("{model_name} vs L6, {fatia}: {melhor} better, {pior} worse");
+        }
+    }
+
     // Write report once after all models are measured
     if let Some(ref report_path) = report_path {
-        let mut updated = resultados.clone();
-        for (model_name, metrics) in all_metrics {
-            updated.modelos.insert(model_name, metrics);
-        }
-        updated.escolhido = retrieval_comum::escolher(&updated);
-        let json = serde_json::to_string_pretty(&updated).expect("serialize resultados");
+        let relatorio = montar_relatorio(all_metrics);
+        let json = serde_json::to_string_pretty(&relatorio).expect("serialize resultados");
         std::fs::write(report_path, json).expect("write report");
         eprintln!("retrieval_suite report written to {}", report_path);
     }
@@ -163,7 +181,6 @@ const REFERENCIA: [(&str, &str); 3] = [
         "1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477",
     ),
 ];
-const L6_ID: &str = "candle-minilm-l6-v2";
 const E5_ID: &str = "candle-multilingual-e5-small";
 
 /// Bundles pelo ambiente: `LYNX_MODEL_DIR`, `LYNX_MODEL_DIR_ALT` e `LYNX_RETRIEVAL_MODEL_DIRS`.

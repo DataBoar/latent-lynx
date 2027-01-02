@@ -13,6 +13,8 @@ The registry (`src/embed.rs`, `KNOWN_MODELS`) lists three bundles. Each bundle l
   config.json            # model config (SHA-256 pinned)
 ```
 
+No model is recommended for pt-BR: in retrieval suite v2 no candidate passed the selection rule ([latent-lynx#88](https://github.com/DataBoar/latent-lynx/issues/88)). The measured table is in the main [README](../README.md).
+
 ### 1. `candle-minilm-l6-v2` — baseline, default embedder
 
 | Field | Value |
@@ -48,9 +50,7 @@ cargo run --features candle -- \
 | `query_prefix` | *(empty)* |
 | `passage_prefix` | *(empty)* |
 
-### 3. `candle-multilingual-e5-small` — recommended for pt-BR (provisional)
-
-The recommendation comes from retrieval suite v1, which is being replaced ([latent-lynx#88](https://github.com/DataBoar/latent-lynx/issues/88)).
+### 3. `candle-multilingual-e5-small` — multilingual e5
 
 | Field | Value |
 |---|---|

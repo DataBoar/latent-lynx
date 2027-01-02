@@ -1,56 +1,120 @@
-{"qid": "q001", "fatia": "pt-pt", "texto": "Qual sistema de arquivos o T14 usa e como estão organizados os subvolumes?", "relevantes": ["r001"], "origem": "issue-56"}
-{"qid": "q002", "fatia": "pt-pt", "texto": "Como funciona a retenção de snapshots btrfs no laptop principal?", "relevantes": ["r003"], "origem": null}
-{"qid": "q003", "fatia": "pt-pt", "texto": "Onde fica o arquivo de troca e que compressão ele usa?", "relevantes": ["r004"], "origem": null}
-{"qid": "q004", "fatia": "pt-pt", "texto": "Quanto espaço livre resta no NVMe após containers e caches?", "relevantes": ["r005"], "origem": null}
-{"qid": "q005", "fatia": "pt-pt", "texto": "Qual script monitora o espaço não alocado no btrfs e qual o limite?", "relevantes": ["r013"], "origem": null}
-{"qid": "q006", "fatia": "pt-pt", "texto": "Como o home do usuário é gerenciado e qual a quota aplicada?", "relevantes": ["r014"], "origem": null}
-{"qid": "q007", "fatia": "pt-pt", "texto": "Que compressão o kernel 6.8 habilita por padrão no btrfs?", "relevantes": ["r015"], "origem": null}
-{"qid": "q008", "fatia": "pt-pt", "texto": "Como o git assina commits na máquina de desenvolvimento?", "relevantes": ["r016"], "origem": null}
-{"qid": "q009", "fatia": "pt-pt", "texto": "Qual o padrão de branch para tarefas e a ordem dos commits?", "relevantes": ["r018"], "origem": null}
-{"qid": "q010", "fatia": "pt-pt", "texto": "O que o hook de worktree impede e como se isola o trabalho?", "relevantes": ["r019"], "origem": null}
-{"qid": "q011", "fatia": "pt-pt", "texto": "Quantas tentativas são permitidas para falhas transitórias no CI?", "relevantes": ["r020"], "origem": null}
-{"qid": "q012", "fatia": "pt-pt", "texto": "Por que PRs micro de um mesmo tema esgotam a cota de Actions?", "relevantes": ["r033"], "origem": null}
-{"qid": "q013", "fatia": "pt-pt", "texto": "Qual a licença do projeto e dos modelos de embedding suportados?", "relevantes": ["r037"], "origem": null}
-{"qid": "q014", "fatia": "pt-pt", "texto": "Como o sha256 dos pesos identifica o bundle no registro de modelos?", "relevantes": ["r040"], "origem": null}
-{"qid": "q015", "fatia": "pt-pt", "texto": "O que acontece ao consultar um índice com modelo diferente do gravado?", "relevantes": ["r044"], "origem": null}
-{"qid": "q016", "fatia": "pt-pt", "texto": "Como a indexação reage a um banco de outro modelo sem flag de contorno?", "relevantes": ["r045"], "origem": null}
-{"qid": "q017", "fatia": "pt-pt", "texto": "Qual a regra de escolha entre modelos elegíveis na suíte de retrieval?", "relevantes": ["r052"], "origem": null}
-{"qid": "q018", "fatia": "pt-pt", "texto": "Quantos registros tem o corpus e qual a divisão por idioma?", "relevantes": ["r053"], "origem": null}
-{"qid": "q019", "fatia": "pt-pt", "texto": "O que define vizinhos difíceis no corpus da suíte de retrieval?", "relevantes": ["r054"], "origem": null}
-{"qid": "q020", "fatia": "pt-pt", "texto": "Quando o corpus e as consultas ficam congelados na suíte?", "relevantes": ["r057"], "origem": null}
-{"qid": "q021", "fatia": "en-pt", "texto": "What filesystem does the T14 use and how are subvolumes organized?", "relevantes": ["r001"], "origem": "issue-56"}
-{"qid": "q022", "fatia": "en-pt", "texto": "How does btrfs snapshot retention work on the main laptop?", "relevantes": ["r003"], "origem": "issue-56"}
-{"qid": "q023", "fatia": "en-pt", "texto": "Where is the swap file located and what compression does it use?", "relevantes": ["r004"], "origem": "issue-56"}
-{"qid": "q024", "fatia": "en-pt", "texto": "How much free space remains on the NVMe after containers and caches?", "relevantes": ["r005"], "origem": null}
-{"qid": "q025", "fatia": "en-pt", "texto": "Which script monitors unallocated btrfs space and what is the threshold?", "relevantes": ["r013"], "origem": null}
-{"qid": "q026", "fatia": "en-pt", "texto": "How is the user home managed and what quota is applied?", "relevantes": ["r014"], "origem": null}
-{"qid": "q027", "fatia": "en-pt", "texto": "What compression does kernel 6.8 enable by default on btrfs?", "relevantes": ["r015"], "origem": null}
-{"qid": "q028", "fatia": "en-pt", "texto": "How does git sign commits on the development machine?", "relevantes": ["r016"], "origem": null}
-{"qid": "q029", "fatia": "en-pt", "texto": "What is the branch pattern for tasks and the commit order?", "relevantes": ["r018"], "origem": null}
-{"qid": "q030", "fatia": "en-pt", "texto": "What does the worktree hook block and how is work isolated?", "relevantes": ["r019"], "origem": null}
-{"qid": "q031", "fatia": "en-pt", "texto": "How many attempts are allowed for transient CI failures?", "relevantes": ["r020"], "origem": null}
-{"qid": "q032", "fatia": "en-pt", "texto": "Why do micro PRs of a single theme exhaust the Actions quota?", "relevantes": ["r033"], "origem": null}
-{"qid": "q033", "fatia": "en-pt", "texto": "What is the project license and the licenses of supported embedding models?", "relevantes": ["r037"], "origem": null}
-{"qid": "q034", "fatia": "en-pt", "texto": "How does the weights sha256 identify the bundle in the model registry?", "relevantes": ["r040"], "origem": null}
-{"qid": "q035", "fatia": "en-pt", "texto": "What happens when querying an index with a different model than recorded?", "relevantes": ["r044"], "origem": null}
-{"qid": "q036", "fatia": "en-pt", "texto": "How does indexing react to a database of another model without bypass flag?", "relevantes": ["r045"], "origem": null}
-{"qid": "q037", "fatia": "en-pt", "texto": "What is the selection rule among eligible models in the retrieval suite?", "relevantes": ["r052"], "origem": null}
-{"qid": "q038", "fatia": "en-pt", "texto": "How many records does the corpus have and what is the language split?", "relevantes": ["r053"], "origem": null}
-{"qid": "q039", "fatia": "en-pt", "texto": "What defines hard neighbours in the retrieval suite corpus?", "relevantes": ["r054"], "origem": null}
-{"qid": "q040", "fatia": "en-pt", "texto": "When do the corpus and queries freeze in the retrieval suite?", "relevantes": ["r057"], "origem": null}
-{"qid": "q041", "fatia": "en-en", "texto": "What filesystem does the T14 use and how are subvolumes organized?", "relevantes": ["r061"], "origem": null}
-{"qid": "q042", "fatia": "en-en", "texto": "How does btrfs snapshot retention work on the main laptop?", "relevantes": ["r063"], "origem": null}
-{"qid": "q043", "fatia": "en-en", "texto": "Where is the swap file located and what compression does it use?", "relevantes": ["r064"], "origem": null}
-{"qid": "q044", "fatia": "en-en", "texto": "How much free space remains on the NVMe after containers and caches?", "relevantes": ["r065"], "origem": null}
-{"qid": "q045", "fatia": "en-en", "texto": "Which script monitors unallocated btrfs space and what is the threshold?", "relevantes": ["r073"], "origem": null}
-{"qid": "q046", "fatia": "en-en", "texto": "How is the user home managed and what quota is applied?", "relevantes": ["r074"], "origem": null}
-{"qid": "q047", "fatia": "en-en", "texto": "What compression does kernel 6.8 enable by default on btrfs?", "relevantes": ["r075"], "origem": null}
-{"qid": "q048", "fatia": "en-en", "texto": "How does git sign commits on the development machine?", "relevantes": ["r076"], "origem": null}
-{"qid": "q049", "fatia": "en-en", "texto": "What is the branch pattern for tasks and the commit order?", "relevantes": ["r078"], "origem": null}
-{"qid": "q050", "fatia": "en-en", "texto": "What does the worktree hook block and how is work isolated?", "relevantes": ["r079"], "origem": null}
-{"qid": "q051", "fatia": "en-en", "texto": "How many attempts are allowed for transient CI failures?", "relevantes": ["r080"], "origem": null}
-{"qid": "q052", "fatia": "en-en", "texto": "Why do micro PRs of a single theme exhaust the Actions quota?", "relevantes": ["r033"], "origem": null}
-{"qid": "q053", "fatia": "en-en", "texto": "What is the project license and the licenses of supported embedding models?", "relevantes": ["r037"], "origem": null}
-{"qid": "q054", "fatia": "en-en", "texto": "How does the weights sha256 identify the bundle in the model registry?", "relevantes": ["r040"], "origem": null}
-{"qid": "q055", "fatia": "en-en", "texto": "What happens when querying an index with a different model than recorded?", "relevantes": ["r044"], "origem": null}
-{"qid": "q056", "fatia": "en-en", "texto": "How does indexing react to a database of another model without bypass flag?", "relevantes": ["r045"], "origem": null}
+{"qid": "q001", "fatia": "pt-pt", "texto": "licença com assinatura pós-quântica", "relevantes": ["r067"], "vizinhos": ["r135", "r159"], "origem": "issue-56"}
+{"qid": "q002", "fatia": "pt-pt", "texto": "como descobrir dados estragados que ninguém percebeu?", "relevantes": ["r175"], "vizinhos": ["r066", "r005"], "origem": null}
+{"qid": "q003", "fatia": "pt-pt", "texto": "até quanto a verificação automática pode demorar antes de alguém ter de agir?", "relevantes": ["r197"], "vizinhos": ["r198", "r004"], "origem": null}
+{"qid": "q004", "fatia": "pt-pt", "texto": "por quanto tempo consigo voltar a uma versão antiga de um arquivo?", "relevantes": ["r105"], "vizinhos": ["r066", "r097"], "origem": null}
+{"qid": "q005", "fatia": "pt-pt", "texto": "o que fazer quando o lockfile dá choque entre duas branches?", "relevantes": ["r081"], "vizinhos": ["r021", "r027"], "origem": null}
+{"qid": "q006", "fatia": "pt-pt", "texto": "como adicionar um campo sem parar o sistema?", "relevantes": ["r166"], "vizinhos": ["r168", "r083"], "origem": null}
+{"qid": "q007", "fatia": "pt-pt", "texto": "a partir de que ocupação o armazenamento deixa de aceitar uploads?", "relevantes": ["r013"], "vizinhos": ["r140", "r147"], "origem": null}
+{"qid": "q008", "fatia": "pt-pt", "texto": "um fork consegue ler as senhas da esteira?", "relevantes": ["r010"], "vizinhos": ["r132", "r046"], "origem": null}
+{"qid": "q009", "fatia": "pt-pt", "texto": "por que não basta copiar a pasta do banco?", "relevantes": ["r071"], "vizinhos": ["r066", "r005"], "origem": null}
+{"qid": "q010", "fatia": "pt-pt", "texto": "quais dados pessoais são proibidos nos logs?", "relevantes": ["r141"], "vizinhos": ["r051", "r139"], "origem": null}
+{"qid": "q011", "fatia": "pt-pt", "texto": "como preparar o DNS para uma mudança de IP?", "relevantes": ["r064"], "vizinhos": ["r158", "r169"], "origem": null}
+{"qid": "q012", "fatia": "pt-pt", "texto": "letras grandes e pequenas fazem diferença no login?", "relevantes": ["r174"], "vizinhos": ["r088", "r042"], "origem": null}
+{"qid": "q013", "fatia": "pt-pt", "texto": "dá para o dono do repositório subir um commit sem passar por aprovação?", "relevantes": ["r086"], "vizinhos": ["r148", "r069"], "origem": null}
+{"qid": "q014", "fatia": "pt-pt", "texto": "por que alguns sites travavam no carregamento pela VPN?", "relevantes": ["r023"], "vizinhos": ["r040", "r073"], "origem": null}
+{"qid": "q015", "fatia": "pt-pt", "texto": "como isolar os aparelhos inteligentes da casa?", "relevantes": ["r127"], "vizinhos": ["r009", "r033"], "origem": null}
+{"qid": "q016", "fatia": "pt-pt", "texto": "como escrever o título de um commit?", "relevantes": ["r108"], "vizinhos": ["r199", "r065"], "origem": null}
+{"qid": "q017", "fatia": "pt-pt", "texto": "a IA pode apagar arquivos sem perguntar?", "relevantes": ["r120"], "vizinhos": ["r150", "r151"], "origem": null}
+{"qid": "q018", "fatia": "pt-pt", "texto": "o que limita o estrago se alguém capturar o segredo de uma conexão?", "relevantes": ["r142"], "vizinhos": ["r063", "r014"], "origem": null}
+{"qid": "q019", "fatia": "pt-pt", "texto": "qual o tamanho máximo de uma mudança antes de pedirem para quebrar?", "relevantes": ["r106"], "vizinhos": ["r148", "r021"], "origem": null}
+{"qid": "q020", "fatia": "pt-pt", "texto": "por que o valor antigo ainda aparece logo que acabo de salvar?", "relevantes": ["r062"], "vizinhos": ["r088", "r196"], "origem": null}
+{"qid": "q021", "fatia": "pt-pt", "texto": "o que preciso fazer se eu gastar muito com IA num dia?", "relevantes": ["r012"], "vizinhos": ["r026", "r152"], "origem": null}
+{"qid": "q022", "fatia": "pt-pt", "texto": "o que acontece com quem não ativa a verificação em duas etapas?", "relevantes": ["r143"], "vizinhos": ["r014", "r114"], "origem": null}
+{"qid": "q023", "fatia": "pt-pt", "texto": "quando aposentar um HD que ainda funciona?", "relevantes": ["r016"], "vizinhos": ["r005", "r175"], "origem": null}
+{"qid": "q024", "fatia": "pt-pt", "texto": "como evitar injeção de shell?", "relevantes": ["r094"], "vizinhos": ["r075", "r120"], "origem": null}
+{"qid": "q025", "fatia": "pt-pt", "texto": "como referenciar um plugin externo na esteira sem risco de ele mudar?", "relevantes": ["r115"], "vizinhos": ["r132", "r102"], "origem": null}
+{"qid": "q026", "fatia": "pt-pt", "texto": "quem vem de fora consegue alcançar as máquinas internas pelo wifi?", "relevantes": ["r009"], "vizinhos": ["r040", "r123"], "origem": null}
+{"qid": "q027", "fatia": "pt-pt", "texto": "o que colocar no cabeçalho de um fonte novo?", "relevantes": ["r144"], "vizinhos": ["r063", "r195"], "origem": null}
+{"qid": "q028", "fatia": "pt-pt", "texto": "qual o prazo para consertar uma vulnerabilidade grave que já está sendo atacada?", "relevantes": ["r022"], "vizinhos": ["r103", "r153"], "origem": null}
+{"qid": "q029", "fatia": "pt-pt", "texto": "achei um token publicado por engano, qual a providência imediata?", "relevantes": ["r165"], "vizinhos": ["r114", "r022"], "origem": null}
+{"qid": "q030", "fatia": "pt-pt", "texto": "o que acontece quando a internet da operadora falha?", "relevantes": ["r054"], "vizinhos": ["r073", "r182"], "origem": null}
+{"qid": "q031", "fatia": "pt-pt", "texto": "um trabalhador pode abrir subprocessos de IA por conta própria?", "relevantes": ["r017"], "vizinhos": ["r194", "r151"], "origem": null}
+{"qid": "q032", "fatia": "pt-pt", "texto": "por que tudo recompila do zero quando troco a versão da linguagem?", "relevantes": ["r082"], "vizinhos": ["r102", "r003"], "origem": null}
+{"qid": "q033", "fatia": "pt-pt", "texto": "posso usar um componente GPL no programa comercial?", "relevantes": ["r110"], "vizinhos": ["r135", "r152"], "origem": null}
+{"qid": "q034", "fatia": "pt-pt", "texto": "onde vejo as buscas que estão demorando demais?", "relevantes": ["r057"], "vizinhos": ["r196", "r088"], "origem": null}
+{"qid": "q035", "fatia": "pt-pt", "texto": "a IA que programou pode revisar o próprio trabalho?", "relevantes": ["r192"], "vizinhos": ["r151", "r148"], "origem": null}
+{"qid": "q036", "fatia": "pt-pt", "texto": "qual tipo usar para preços, sem errar no arredondamento?", "relevantes": ["r138"], "vizinhos": ["r096", "r154"], "origem": null}
+{"qid": "q037", "fatia": "pt-pt", "texto": "o que acontece com um caso instável, que às vezes quebra?", "relevantes": ["r107"], "vizinhos": ["r087", "r119"], "origem": null}
+{"qid": "q038", "fatia": "pt-pt", "texto": "o que vale a pena registrar para as próximas sessões?", "relevantes": ["r028"], "vizinhos": ["r164", "r125"], "origem": null}
+{"qid": "q039", "fatia": "pt-pt", "texto": "como o sistema protege as credenciais no banco?", "relevantes": ["r042"], "vizinhos": ["r020", "r165"], "origem": null}
+{"qid": "q040", "fatia": "pt-pt", "texto": "posso apontar a tag v2 para outro commit se ela saiu com defeito?", "relevantes": ["r078"], "vizinhos": ["r156", "r018"], "origem": null}
+{"qid": "q041", "fatia": "en-pt", "texto": "disk full on the laptop because of tmp", "relevantes": ["r056"], "vizinhos": ["r147", "r049"], "origem": "issue-56"}
+{"qid": "q042", "fatia": "en-pt", "texto": "which harness to use for the external developer", "relevantes": ["r084"], "vizinhos": ["r151", "r170"], "origem": "issue-56"}
+{"qid": "q043", "fatia": "en-pt", "texto": "never open a draft pull request", "relevantes": ["r109"], "vizinhos": ["r106", "r126"], "origem": "issue-56"}
+{"qid": "q044", "fatia": "en-pt", "texto": "what to do about a suspicious email asking for a wire transfer?", "relevantes": ["r058"], "vizinhos": ["r187", "r061"], "origem": null}
+{"qid": "q045", "fatia": "en-pt", "texto": "what should the assistant do with an ambiguous instruction?", "relevantes": ["r150"], "vizinhos": ["r120", "r111"], "origem": null}
+{"qid": "q046", "fatia": "en-pt", "texto": "how do I reach the servers from home?", "relevantes": ["r040"], "vizinhos": ["r009", "r181"], "origem": null}
+{"qid": "q047", "fatia": "en-pt", "texto": "when does the bot give up and escalate?", "relevantes": ["r031"], "vizinhos": ["r070", "r171"], "origem": null}
+{"qid": "q048", "fatia": "en-pt", "texto": "when do stale branches get deleted?", "relevantes": ["r155"], "vizinhos": ["r199", "r146"], "origem": null}
+{"qid": "q049", "fatia": "en-pt", "texto": "where is the master signing key stored?", "relevantes": ["r090"], "vizinhos": ["r159", "r089"], "origem": null}
+{"qid": "q050", "fatia": "en-pt", "texto": "which runtime versions do we test against?", "relevantes": ["r003"], "vizinhos": ["r119", "r100"], "origem": null}
+{"qid": "q051", "fatia": "en-pt", "texto": "do we have to credit artwork in the manuals?", "relevantes": ["r104"], "vizinhos": ["r076", "r133"], "origem": null}
+{"qid": "q052", "fatia": "en-pt", "texto": "is there a rate limit on the API?", "relevantes": ["r015"], "vizinhos": ["r193", "r037"], "origem": null}
+{"qid": "q053", "fatia": "en-pt", "texto": "what runs when I only touch the docs?", "relevantes": ["r178"], "vizinhos": ["r030", "r177"], "origem": null}
+{"qid": "q054", "fatia": "en-pt", "texto": "why is squash merging not allowed?", "relevantes": ["r065"], "vizinhos": ["r021", "r183"], "origem": null}
+{"qid": "q055", "fatia": "en-pt", "texto": "are self-hosted machines reused between jobs?", "relevantes": ["r046"], "vizinhos": ["r119", "r001"], "origem": null}
+{"qid": "q056", "fatia": "en-pt", "texto": "why didn't free space increase after removing files?", "relevantes": ["r025"], "vizinhos": ["r122", "r185"], "origem": null}
+{"qid": "q057", "fatia": "en-pt", "texto": "what source of randomness must be used for secrets?", "relevantes": ["r020"], "vizinhos": ["r042", "r019"], "origem": null}
+{"qid": "q058", "fatia": "en-pt", "texto": "who has to approve before a release goes out?", "relevantes": ["r035"], "vizinhos": ["r148", "r137"], "origem": null}
+{"qid": "q059", "fatia": "en-pt", "texto": "how do we find out that a library has a known flaw?", "relevantes": ["r153"], "vizinhos": ["r038", "r101"], "origem": null}
+{"qid": "q060", "fatia": "en-pt", "texto": "can the storage vendor read our backups?", "relevantes": ["r098"], "vizinhos": ["r200", "r185"], "origem": null}
+{"qid": "q061", "fatia": "en-pt", "texto": "how do we avoid expired TLS on the website?", "relevantes": ["r190"], "vizinhos": ["r135", "r080"], "origem": null}
+{"qid": "q062", "fatia": "en-pt", "texto": "which devices get a fixed IP?", "relevantes": ["r169"], "vizinhos": ["r158", "r024"], "origem": null}
+{"qid": "q063", "fatia": "en-pt", "texto": "how often do we practice recovering everything from scratch?", "relevantes": ["r118"], "vizinhos": ["r175", "r149"], "origem": null}
+{"qid": "q064", "fatia": "en-pt", "texto": "can I recover a row I removed yesterday?", "relevantes": ["r079"], "vizinhos": ["r041", "r068"], "origem": null}
+{"qid": "q065", "fatia": "en-pt", "texto": "how do we defend against prompt injection from pages?", "relevantes": ["r091"], "vizinhos": ["r008", "r121"], "origem": null}
+{"qid": "q066", "fatia": "en-pt", "texto": "where should large assets live in the repository?", "relevantes": ["r036"], "vizinhos": ["r189", "r128"], "origem": null}
+{"qid": "q067", "fatia": "en-pt", "texto": "how do we undo something that was already merged?", "relevantes": ["r018"], "vizinhos": ["r021", "r011"], "origem": null}
+{"qid": "q068", "fatia": "en-pt", "texto": "why don't we expose sequential numbers in URLs?", "relevantes": ["r032"], "vizinhos": ["r083", "r163"], "origem": null}
+{"qid": "q069", "fatia": "en-pt", "texto": "which time zone do we store?", "relevantes": ["r096"], "vizinhos": ["r117", "r043"], "origem": null}
+{"qid": "q070", "fatia": "en-pt", "texto": "when is an unhealthy node taken out of rotation?", "relevantes": ["r182"], "vizinhos": ["r073", "r019"], "origem": null}
+{"qid": "q071", "fatia": "en-pt", "texto": "is elevated access permanent?", "relevantes": ["r167"], "vizinhos": ["r014", "r077"], "origem": null}
+{"qid": "q072", "fatia": "en-pt", "texto": "how do we roll back a schema change?", "relevantes": ["r168"], "vizinhos": ["r166", "r160"], "origem": null}
+{"qid": "q073", "fatia": "en-pt", "texto": "where is the offsite copy kept?", "relevantes": ["r200"], "vizinhos": ["r005", "r048"], "origem": null}
+{"qid": "q074", "fatia": "en-pt", "texto": "how are ads filtered for the whole house?", "relevantes": ["r033"], "vizinhos": ["r127", "r180"], "origem": null}
+{"qid": "q075", "fatia": "en-pt", "texto": "what happens as the context gets close to full?", "relevantes": ["r164"], "vizinhos": ["r028", "r134"], "origem": null}
+{"qid": "q076", "fatia": "en-pt", "texto": "how quickly do we answer an outside researcher?", "relevantes": ["r103"], "vizinhos": ["r022", "r101"], "origem": null}
+{"qid": "q077", "fatia": "en-pt", "texto": "is it still acceptable to rely on legacy hashes for trust?", "relevantes": ["r050"], "vizinhos": ["r093", "r053"], "origem": null}
+{"qid": "q078", "fatia": "en-pt", "texto": "how is directory traversal prevented in uploads?", "relevantes": ["r075"], "vizinhos": ["r094", "r059"], "origem": null}
+{"qid": "q079", "fatia": "en-pt", "texto": "how long are build outputs kept?", "relevantes": ["r157"], "vizinhos": ["r082", "r001"], "origem": null}
+{"qid": "q080", "fatia": "en-pt", "texto": "what happens when the pool runs out?", "relevantes": ["r193"], "vizinhos": ["r196", "r095"], "origem": null}
+{"qid": "q081", "fatia": "en-en", "texto": "what is the quickest way to get one directory back?", "relevantes": ["r149"], "vizinhos": ["r124", "r048"], "origem": null}
+{"qid": "q082", "fatia": "en-en", "texto": "how do we slow down someone guessing logins?", "relevantes": ["r176"], "vizinhos": ["r019", "r053"], "origem": null}
+{"qid": "q083", "fatia": "en-en", "texto": "may we sell the typeface separately?", "relevantes": ["r113"], "vizinhos": ["r173", "r133"], "origem": null}
+{"qid": "q084", "fatia": "en-en", "texto": "why are downloads slower in the daytime?", "relevantes": ["r037"], "vizinhos": ["r161", "r074"], "origem": null}
+{"qid": "q085", "fatia": "en-en", "texto": "what do I do if my physical authenticator disappears?", "relevantes": ["r089"], "vizinhos": ["r176", "r080"], "origem": null}
+{"qid": "q086", "fatia": "en-en", "texto": "can two releases of the same component happen simultaneously?", "relevantes": ["r137"], "vizinhos": ["r183", "r092"], "origem": null}
+{"qid": "q087", "fatia": "en-en", "texto": "how do we stop ransomware from touching the archive?", "relevantes": ["r048"], "vizinhos": ["r185", "r124"], "origem": null}
+{"qid": "q088", "fatia": "en-en", "texto": "how do we know an incoming callback is genuine?", "relevantes": ["r186"], "vizinhos": ["r184", "r080"], "origem": null}
+{"qid": "q089", "fatia": "en-en", "texto": "what should a backported fix reference?", "relevantes": ["r011"], "vizinhos": ["r085", "r126"], "origem": null}
+{"qid": "q090", "fatia": "en-en", "texto": "where do attachments live if not inside the database?", "relevantes": ["r059"], "vizinhos": ["r006", "r161"], "origem": null}
+{"qid": "q091", "fatia": "en-en", "texto": "how would we notice that copies silently stopped?", "relevantes": ["r124"], "vizinhos": ["r048", "r149"], "origem": null}
+{"qid": "q092", "fatia": "en-en", "texto": "how are simultaneous edits to one record handled?", "relevantes": ["r160"], "vizinhos": ["r131", "r188"], "origem": null}
+{"qid": "q093", "fatia": "en-en", "texto": "how much time does the mandatory awareness course need?", "relevantes": ["r061"], "vizinhos": ["r101", "r176"], "origem": null}
+{"qid": "q094", "fatia": "en-en", "texto": "why does the browser reject calls from my own site?", "relevantes": ["r184"], "vizinhos": ["r186", "r181"], "origem": null}
+{"qid": "q095", "fatia": "en-en", "texto": "what happens to audio that I dictate?", "relevantes": ["r134"], "vizinhos": ["r172", "r044"], "origem": null}
+{"qid": "q096", "fatia": "en-en", "texto": "how long does the CDN keep images?", "relevantes": ["r161"], "vizinhos": ["r037", "r059"], "origem": null}
+{"qid": "q097", "fatia": "en-en", "texto": "how do parallel assistants avoid stepping on each other?", "relevantes": ["r131"], "vizinhos": ["r162", "r160"], "origem": null}
+{"qid": "q098", "fatia": "en-en", "texto": "at which point does encryption end?", "relevantes": ["r181"], "vizinhos": ["r024", "r185"], "origem": null}
+{"qid": "q099", "fatia": "en-en", "texto": "how long do security recordings stay available?", "relevantes": ["r172"], "vizinhos": ["r124", "r191"], "origem": null}
+{"qid": "q100", "fatia": "en-en", "texto": "how fast do apps learn that a credential is no longer trusted?", "relevantes": ["r080"], "vizinhos": ["r181", "r176"], "origem": null}
+{"qid": "q101", "fatia": "en-en", "texto": "how do we prevent timing attacks when checking a secret?", "relevantes": ["r053"], "vizinhos": ["r176", "r186"], "origem": null}
+{"qid": "q102", "fatia": "en-en", "texto": "what do external authors need to add to their commits?", "relevantes": ["r085"], "vizinhos": ["r011", "r002"], "origem": null}
+{"qid": "q103", "fatia": "en-en", "texto": "why are dashboard totals one day behind?", "relevantes": ["r136"], "vizinhos": ["r130", "r188"], "origem": null}
+{"qid": "q104", "fatia": "en-en", "texto": "how do we stop the bot from making things up?", "relevantes": ["r111"], "vizinhos": ["r116", "r170"], "origem": null}
+{"qid": "q105", "fatia": "en-en", "texto": "why did a style check pass on my machine but fail remotely?", "relevantes": ["r177"], "vizinhos": ["r100", "r179"], "origem": null}
+{"qid": "q106", "fatia": "en-en", "texto": "what happens if nobody looks at my change in time?", "relevantes": ["r146"], "vizinhos": ["r183", "r002"], "origem": null}
+{"qid": "q107", "fatia": "en-en", "texto": "how do clients avoid hammering a recovering server?", "relevantes": ["r019"], "vizinhos": ["r095", "r037"], "origem": null}
+{"qid": "q108", "fatia": "en-en", "texto": "can a deprecated status code get a new meaning?", "relevantes": ["r068"], "vizinhos": ["r043", "r160"], "origem": null}
+{"qid": "q109", "fatia": "en-en", "texto": "which build outputs do we keep under version control?", "relevantes": ["r128"], "vizinhos": ["r011", "r133"], "origem": null}
+{"qid": "q110", "fatia": "en-en", "texto": "what is the difference between missing and refused values?", "relevantes": ["r043"], "vizinhos": ["r068", "r006"], "origem": null}
+{"qid": "q111", "fatia": "en-en", "texto": "which tasks go to the cheap option?", "relevantes": ["r162"], "vizinhos": ["r116", "r131"], "origem": null}
+{"qid": "q112", "fatia": "en-en", "texto": "how is the sequence identifier of a binary chosen?", "relevantes": ["r163"], "vizinhos": ["r100", "r011"], "origem": null}
+{"qid": "q113", "fatia": "en-en", "texto": "where can customers find the attributions for open source parts?", "relevantes": ["r133"], "vizinhos": ["r034", "r113"], "origem": null}
+{"qid": "q114", "fatia": "en-en", "texto": "can the LLM see our API passwords?", "relevantes": ["r121"], "vizinhos": ["r134", "r044"], "origem": null}
+{"qid": "q115", "fatia": "en-en", "texto": "why do ciphered disks use more room than the others?", "relevantes": ["r185"], "vizinhos": ["r048", "r049"], "origem": null}
+{"qid": "q116", "fatia": "en-en", "texto": "how many changes are batched together before landing?", "relevantes": ["r183"], "vizinhos": ["r146", "r137"], "origem": null}
+{"qid": "q117", "fatia": "en-en", "texto": "why does my socket drop when nothing is sent?", "relevantes": ["r095"], "vizinhos": ["r019", "r181"], "origem": null}
+{"qid": "q118", "fatia": "en-en", "texto": "how do we try a new version on a few users first?", "relevantes": ["r092"], "vizinhos": ["r001", "r137"], "origem": null}
+{"qid": "q119", "fatia": "en-en", "texto": "what limits the damage if a service gets compromised?", "relevantes": ["r077"], "vizinhos": ["r048", "r047"], "origem": null}
+{"qid": "q120", "fatia": "en-en", "texto": "when does the temporary deployment go away?", "relevantes": ["r001"], "vizinhos": ["r092", "r137"], "origem": null}

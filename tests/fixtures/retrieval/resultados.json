@@ -1,86 +1,86 @@
 {
-  "suite_version": 1,
-  "corpus_sha256": "664840354c0070ed7071e06a8b32b8884e1711baa362f8635a548e81085e533a",
-  "queries_sha256": "231f3ac50b38351fe79bfc262fc322746d456efd718062500d5f90fc76769a73",
+  "suite_version": 2,
+  "corpus_sha256": "cceeb34bb6e5b6e8096bae2850547daf04ec3e7ad69843db3ba7855eed2811bb",
+  "queries_sha256": "8bc9e2b254fc48ac5e3220159324a7f1a64c22aa55e5b7004c92a562d2fab751",
   "baseline": "candle-minilm-l6-v2",
   "escolhido": null,
   "modelos": {
-    "candle-multilingual-e5-small": {
+    "candle-minilm-l6-v2": {
       "pt-pt": {
-        "n": 20,
-        "recall@1": 0.8,
-        "recall@5": 0.85,
-        "mrr@10": 0.8451388888888889
+        "n": 40,
+        "recall@1": 0.0,
+        "recall@5": 0.125,
+        "mrr@10": 0.035833333333333335
       },
       "en-pt": {
-        "n": 20,
-        "recall@1": 0.15,
-        "recall@5": 0.85,
-        "mrr@10": 0.45
+        "n": 40,
+        "recall@1": 0.075,
+        "recall@5": 0.125,
+        "mrr@10": 0.09152777777777779
       },
       "en-en": {
-        "n": 16,
-        "recall@1": 0.8125,
-        "recall@5": 0.9375,
-        "mrr@10": 0.875
+        "n": 40,
+        "recall@1": 0.525,
+        "recall@5": 0.725,
+        "mrr@10": 0.6282936507936508
       },
       "issue56_rank": {
-        "q022": 3,
-        "q021": 6,
-        "q001": 1,
-        "q023": 3
+        "q041": null,
+        "q043": null,
+        "q042": 1,
+        "q001": null
       }
     },
     "candle-paraphrase-multilingual-minilm-l12-v2": {
       "pt-pt": {
-        "n": 20,
-        "recall@1": 0.65,
-        "recall@5": 0.85,
-        "mrr@10": 0.7416666666666667
+        "n": 40,
+        "recall@1": 0.175,
+        "recall@5": 0.45,
+        "mrr@10": 0.29002976190476193
       },
       "en-pt": {
-        "n": 20,
-        "recall@1": 0.55,
-        "recall@5": 0.95,
-        "mrr@10": 0.7141666666666666
+        "n": 40,
+        "recall@1": 0.225,
+        "recall@5": 0.675,
+        "mrr@10": 0.4102678571428572
       },
       "en-en": {
-        "n": 16,
-        "recall@1": 0.5,
-        "recall@5": 1.0,
-        "mrr@10": 0.7239583333333334
+        "n": 40,
+        "recall@1": 0.1,
+        "recall@5": 0.375,
+        "mrr@10": 0.2378373015873016
       },
       "issue56_rank": {
-        "q001": 4,
-        "q021": 5,
-        "q023": 2,
-        "q022": 2
+        "q001": null,
+        "q042": 5,
+        "q041": 2,
+        "q043": 1
       }
     },
-    "candle-minilm-l6-v2": {
+    "candle-multilingual-e5-small": {
       "pt-pt": {
-        "n": 20,
-        "recall@1": 0.5,
-        "recall@5": 0.7,
-        "mrr@10": 0.5697222222222222
+        "n": 40,
+        "recall@1": 0.125,
+        "recall@5": 0.4,
+        "mrr@10": 0.2535714285714286
       },
       "en-pt": {
-        "n": 20,
-        "recall@1": 0.1,
-        "recall@5": 0.55,
-        "mrr@10": 0.3349206349206349
+        "n": 40,
+        "recall@1": 0.05,
+        "recall@5": 0.225,
+        "mrr@10": 0.13165674603174604
       },
       "en-en": {
-        "n": 16,
-        "recall@1": 0.8125,
-        "recall@5": 0.9375,
-        "mrr@10": 0.875
+        "n": 40,
+        "recall@1": 0.325,
+        "recall@5": 0.575,
+        "mrr@10": 0.4333333333333334
       },
       "issue56_rank": {
-        "q021": 7,
-        "q022": 9,
-        "q001": null,
-        "q023": 2
+        "q043": 8,
+        "q041": 5,
+        "q001": 2,
+        "q042": null
       }
     }
   }

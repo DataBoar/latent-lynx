@@ -4,17 +4,26 @@
 //! `retrieval_suite.rs` (requires `candle` feature and weights).
 #![allow(dead_code)]
 
-use latent_lynx::embed::make_embedder;
+use latent_lynx::embed::{make_embedder, KNOWN_MODELS};
 use latent_lynx::store::{open, query, upsert, DocumentUpsert};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 use tempfile::NamedTempFile;
 
+/// Baseline of the selection rule.
+pub const L6_ID: &str = "candle-minilm-l6-v2";
+
+/// The 4 issue-56 queries (D5.3-2 checks them against queries.jsonl).
+pub const ISSUE56_QIDS: [&str; 4] = ["q001", "q041", "q042", "q043"];
+
 /// A single document in the retrieval corpus.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CorpusRecord {
     pub id: String,
+    /// "pt" | "en"; empty when the file predates suite v2 (D5.3-1 reports it).
+    #[serde(default)]
+    pub idioma: String,
     pub excerpt: String,
 }
 
@@ -25,6 +34,9 @@ pub struct QueryRecord {
     pub fatia: String, // "pt-pt" | "en-pt" | "en-en"
     pub texto: String,
     pub relevantes: Vec<String>,
+    /// Ids a hasty reader would take for the answer; empty when the file predates suite v2.
+    #[serde(default)]
+    pub vizinhos: Vec<String>,
     pub origem: Option<String>,
 }
 
@@ -219,10 +231,21 @@ pub fn compute_all_metrics(
 
 /// Synthetic `issue56_rank`: the 4 issue-56 queries at rank 1.
 pub fn issue56_no_topo() -> HashMap<String, Option<usize>> {
-    ["q001", "q021", "q022", "q023"]
+    ISSUE56_QIDS
         .into_iter()
         .map(|qid| (qid.to_string(), Some(1)))
         .collect()
+}
+
+/// Fill in the registry models missing from a synthetic result with the baseline metrics.
+/// They gain nothing over the baseline, so they are measured but never eligible.
+pub fn completar_registro(modelos: &mut HashMap<String, ModelMetrics>, baseline: &str) {
+    let base = modelos[baseline].clone();
+    for m in KNOWN_MODELS {
+        modelos
+            .entry(m.id.to_string())
+            .or_insert_with(|| base.clone());
+    }
 }
 
 /// Condition 5 of the selection rule, for one query: the target is in the top 3.
@@ -230,16 +253,21 @@ pub fn no_top_3(rank: Option<usize>) -> bool {
     rank.is_some_and(|r| r <= 3)
 }
 
-/// Selection rule for choosing the best model (DM5.1-c).
-/// Returns `Some(id)` of the chosen model, or `None` if no eligible model.
+/// Slack for floating point rounding in the comparisons of the suite.
+pub const FOLGA: f64 = 1e-12;
+
+/// Selection rule for choosing the best model (DM5.1-c, `docs/desenho/M5.3.md`).
+/// Returns `Some(id)` of the chosen model, or `None` if no eligible model or if any
+/// registry model was not measured.
 pub fn escolher(resultados: &Resultados) -> Option<String> {
+    if KNOWN_MODELS
+        .iter()
+        .any(|m| !resultados.modelos.contains_key(m.id))
+    {
+        return None;
+    }
     let baseline_id = &resultados.baseline;
     let baseline = resultados.modelos.get(baseline_id)?;
-    let issue56_qids: Vec<String> = load_queries()
-        .into_iter()
-        .filter(|q| q.origem.as_deref() == Some("issue-56"))
-        .map(|q| q.qid)
-        .collect();
 
     let mut eligible: Vec<(&String, &ModelMetrics)> = Vec::new();
 
@@ -249,26 +277,28 @@ pub fn escolher(resultados: &Resultados) -> Option<String> {
         }
 
         // Condition 1: mrr@10(pt-pt) ≥ baseline + 0.10
-        if metrics.pt_pt.mrr_at_10 < baseline.pt_pt.mrr_at_10 + 0.10 {
+        if metrics.pt_pt.mrr_at_10 < baseline.pt_pt.mrr_at_10 + 0.10 - FOLGA {
             continue;
         }
         // Condition 2: mrr@10(en-pt) ≥ baseline + 0.10
-        if metrics.en_pt.mrr_at_10 < baseline.en_pt.mrr_at_10 + 0.10 {
+        if metrics.en_pt.mrr_at_10 < baseline.en_pt.mrr_at_10 + 0.10 - FOLGA {
             continue;
         }
         // Condition 3: mrr@10(en-en) ≥ baseline - 0.05
-        if metrics.en_en.mrr_at_10 < baseline.en_en.mrr_at_10 - 0.05 {
+        if metrics.en_en.mrr_at_10 < baseline.en_en.mrr_at_10 - 0.05 - FOLGA {
             continue;
         }
         // Condition 4: recall@5(en-en) ≥ baseline - 1/n
         let n_en_en = baseline.en_en.n as f64;
-        if n_en_en > 0.0 && metrics.en_en.recall_at_5 < baseline.en_en.recall_at_5 - 1.0 / n_en_en {
+        if n_en_en > 0.0
+            && metrics.en_en.recall_at_5 < baseline.en_en.recall_at_5 - 1.0 / n_en_en - FOLGA
+        {
             continue;
         }
         // Condition 5: all 4 issue-56 queries have target in top 3 (a missing rank fails)
-        if !issue56_qids
+        if !ISSUE56_QIDS
             .iter()
-            .all(|qid| no_top_3(metrics.issue56_rank.get(qid).copied().flatten()))
+            .all(|qid| no_top_3(metrics.issue56_rank.get(*qid).copied().flatten()))
         {
             continue;
         }
@@ -293,7 +323,7 @@ pub fn escolher(resultados: &Resultados) -> Option<String> {
     let best_avg = (best.1.pt_pt.mrr_at_10 + best.1.en_pt.mrr_at_10) / 2.0;
 
     // If tie ≤ 0.02, prefer L12 (no prefixes, truncates at 128)
-    const TIE_THRESHOLD: f64 = 0.02 + 1e-12;
+    const TIE_THRESHOLD: f64 = 0.02 + FOLGA;
     if eligible.len() > 1 {
         let second_avg = (eligible[1].1.pt_pt.mrr_at_10 + eligible[1].1.en_pt.mrr_at_10) / 2.0;
         if (best_avg - second_avg).abs() <= TIE_THRESHOLD {
@@ -307,6 +337,39 @@ pub fn escolher(resultados: &Resultados) -> Option<String> {
     }
 
     Some((*best.0).clone())
+}
+
+/// Build the report with only the models measured in this run and the sha256 of the current files.
+pub fn montar_relatorio(modelos: HashMap<String, ModelMetrics>) -> Resultados {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/retrieval");
+    let mut relatorio = Resultados {
+        suite_version: 2,
+        corpus_sha256: sha256_file(&dir.join("corpus.jsonl")),
+        queries_sha256: sha256_file(&dir.join("queries.jsonl")),
+        baseline: L6_ID.to_string(),
+        escolhido: None,
+        modelos,
+    };
+    relatorio.escolhido = escolher(&relatorio);
+    relatorio
+}
+
+/// Per slice, how many queries have a better and a worse mrr@10 in `candidato` than in `base`.
+pub fn melhoraram_pioraram(
+    queries: &[QueryRecord],
+    base: &HashMap<String, Vec<String>>,
+    candidato: &HashMap<String, Vec<String>>,
+) -> [(&'static str, usize, usize); 3] {
+    ["pt-pt", "en-pt", "en-en"].map(|fatia| {
+        let (mut melhor, mut pior) = (0, 0);
+        for q in queries.iter().filter(|q| q.fatia == fatia) {
+            let b = mrr_at_10(&base[&q.qid], &q.relevantes);
+            let c = mrr_at_10(&candidato[&q.qid], &q.relevantes);
+            melhor += usize::from(c > b);
+            pior += usize::from(c < b);
+        }
+        (fatia, melhor, pior)
+    })
 }
 
 /// Executor: runs the retrieval suite against a model.
@@ -595,6 +658,7 @@ mod tests {
                 issue56_rank: issue56_no_topo(),
             },
         );
+        completar_registro(&mut modelos, "baseline");
         let resultados = Resultados {
             suite_version: 1,
             corpus_sha256: "x".to_string(),
@@ -657,6 +721,7 @@ mod tests {
                 issue56_rank: issue56_no_topo(),
             },
         );
+        completar_registro(&mut modelos, "baseline");
         let resultados = Resultados {
             suite_version: 1,
             corpus_sha256: "x".to_string(),
@@ -722,6 +787,7 @@ mod tests {
                 issue56_rank: issue56,
             },
         );
+        completar_registro(&mut modelos, "baseline");
         let resultados = Resultados {
             suite_version: 1,
             corpus_sha256: "x".to_string(),

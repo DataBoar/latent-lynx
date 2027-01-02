@@ -44,21 +44,26 @@ embeda e recupera localmente, offline, com pesos pinados e verificados; retrieve
 
 2. **Pesos fora do git:** os arquivos `.safetensors` do MiniLM não entram no repositório (`.gitignore`). O operador os coloca no diretório apontado por `--model-dir`; o hash SHA-256 é conferido na carga (`models/README.md`).
 
-3. **Paridade com `sentence-transformers`:** a paridade foi medida nos 3 modelos do registro com 22 textos cada (cosseno 1,000000 contra o `sentence-transformers` 6.3.0, `tests/minilm_parity.rs`). **Não é suíte de qualidade de retrieval.** A suíte de retrieval (M5.1) congela corpus e consultas, mede recall@1/5 e mrr@10 por fatia (pt-pt, en-pt, en-en) e aplica a regra fixada antes da medição. O modelo recomendado para pt-BR sai da suíte, não é o padrão do código.
+3. **Paridade com `sentence-transformers`:** a paridade foi medida nos 3 modelos do registro com 22 textos cada (cosseno 1,000000 contra o `sentence-transformers` 6.3.0, `tests/minilm_parity.rs`). **Não é suíte de qualidade de retrieval.** Para isso existe a suíte de retrieval (M5.3), que congela corpus e consultas e mede recall@1/5 e mrr@10 por fatia (pt-pt, en-pt, en-en). O resultado está no item 5.
 
 4. **Benchmark de CPU:** *smoke* de 3 textos. Não é carga.
 
-5. **Modelo para pt-BR (recomendação provisória, veja "Números da v1 em revisão"):** para busca em português brasileiro, use o **`candle-multilingual-e5-small`** (`--model-dir <dir do e5>`). O embedder padrão (`candle-minilm-l6-v2`) permanece o L6; o e5 fica disponível via `--model-dir`. A regra de escolha (fixada antes da medição) exige +0,10 mrr@10 em pt-pt e en-pt, no máximo −0,05 em en-en, e 4 consultas marcadas no top 3 (elas não são as da issue #56, como se pretendia). Medições da suíte (corpus 80 excertos, 56 consultas):
+5. **Modelo para pt-BR: nenhum recomendado.** A suíte de retrieval versão 2 (200 registros fictícios, 120 consultas, 40 por fatia) mediu os 3 modelos do registro, e nenhum candidato passou na regra fixada antes da medição. O padrão continua sendo o `candle-minilm-l6-v2` (L6), que **quase não acha nada em português** quando a consulta não repete as palavras do texto. Os outros dois ficam disponíveis por `--model-dir`. Escolha pela tabela, conforme o seu uso:
 
-| Modelo | pt-pt mrr@10 | en-pt mrr@10 | en-en mrr@10 | Tempo indexação | Pico RAM |
-|---|---:|---:|---:|---:|---:|
-| candle-minilm-l6-v2 (L6, baseline) | 0,5697 | 0,3349 | 0,8750 | 4,62 s | 186 MB |
-| candle-paraphrase-multilingual-minilm-l12-v2 (L12) | 0,7417 | 0,7142 | 0,7240 | 7,10 s | 1 191 MB |
-| **candle-multilingual-e5-small (e5)** | **0,8451** | **0,4500** | **0,8750** | **5,97 s** | **1 199 MB** |
+| Modelo | pt-pt mrr@10 | en-pt mrr@10 | en-en mrr@10 | Pico RAM |
+|---|---:|---:|---:|---:|
+| candle-minilm-l6-v2 (L6, baseline) | 0,0358 | 0,0915 | 0,6283 | 187 MB |
+| candle-paraphrase-multilingual-minilm-l12-v2 (L12) | 0,2900 | 0,4103 | 0,2378 | 1 192 MB |
+| candle-multilingual-e5-small (e5) | 0,2536 | 0,1317 | 0,4333 | 1 199 MB |
 
-**Regra aplicada:** nenhum candidato passou. O e5 atinge +0,275 em pt-pt e +0,115 em en-pt (passa), mantém en-en (0,000 ≥ −0,05), mas falha q021 no rank 6 (top 3 exigido) — investigado na issue #60. O L12 falha en-en mrr (−0,151) e q001 (rank 4) e q021 (rank 5) fora do top 3. Como nenhum elegível existe, `escolhido: null`; o padrão L6 continua, e a recomendação do e5 para pt-BR é provisória.
+A fatia é o idioma da consulta e o do texto procurado: `en-pt` é consulta em inglês com resposta em português. O corpus mistura os dois idiomas.
 
-**Números da v1 em revisão (#88):** em `en-pt`, a suíte conta como erro achar a tradução do alvo. Contando a tradução como certa, o L6 vai a 0,731 e o e5 a 0,788, e o ganho do e5 cai para +0,057, abaixo do exigido. Em `pt-pt`, o e5 continua à frente, mas quase toda consulta repete palavras do alvo. Trate a recomendação do e5 como provisória até a suíte versão 2 ([desenho](docs/desenho/M5.3.md)).
+**Regra aplicada:** ganho de ao menos +0,10 em `pt-pt` e em `en-pt`, perda de no máximo 0,05 em `en-en`, `recall@5` em `en-en` no máximo 1/40 abaixo do L6, e as 4 consultas da issue #56 no top 3.
+
+- **L12:** ganha em português (+0,254 e +0,319), mas perde 0,390 em `en-en`. Em 27 das 40 consultas em inglês, o primeiro resultado vem em português. Duas das 4 consultas da #56 ficam fora do top 3.
+- **e5:** ganha em `pt-pt` (+0,218), mas só +0,040 em `en-pt`, e perde 0,195 em `en-en`. Três das 4 consultas da #56 ficam fora do top 3.
+
+**Limites da medição:** os números não se comparam com os da v1, que tinha defeito (#60, #88). O corpus é pequeno, e um agente de IA escreveu os textos; outro conferiu o gabarito às cegas. Quase nenhuma consulta repete palavras da resposta, então a suíte é mais difícil que uma busca comum. As médias foram reproduzidas fora do Lynx, com a biblioteca `transformers` e os mesmos pesos. Detalhes em [`docs/desenho/M5.3.md`](docs/desenho/M5.3.md).
 
 **Truncamento e pooling não verificados contra `modules.json` oficial:** o truncamento explícito (128 tokens L6/L12, 512 e5) e o mean-pooling L2 não foram conferidos contra a configuração oficial do `modules.json` do `sentence-transformers`. O operador deve validar antes de usar em produção.
 
