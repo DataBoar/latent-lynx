@@ -48,7 +48,9 @@ cargo run --features candle -- \
 | `query_prefix` | *(empty)* |
 | `passage_prefix` | *(empty)* |
 
-### 3. `candle-multilingual-e5-small` — recommended for pt-BR
+### 3. `candle-multilingual-e5-small` — recommended for pt-BR (provisional)
+
+The recommendation comes from retrieval suite v1, which is being replaced ([latent-lynx#88](https://github.com/DataBoar/latent-lynx/issues/88)).
 
 | Field | Value |
 |---|---|

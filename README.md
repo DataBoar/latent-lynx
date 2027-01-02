@@ -48,7 +48,7 @@ embeda e recupera localmente, offline, com pesos pinados e verificados; retrieve
 
 4. **Benchmark de CPU:** *smoke* de 3 textos. Não é carga.
 
-5. **Modelo recomendado para pt-BR:** para busca em português brasileiro, use o **`candle-multilingual-e5-small`** (`--model-dir <dir do e5>`). O embedder padrão (`candle-minilm-l6-v2`) permanece o L6; o e5 fica disponível via `--model-dir`. A regra de escolha (fixada antes da medição) exige +0,10 mrr@10 em pt-pt e en-pt, no máximo −0,05 em en-en, e as 4 consultas da issue no top 3. Medições da suíte (corpus 80 excertos, 56 consultas):
+5. **Modelo para pt-BR (recomendação provisória, veja "Números da v1 em revisão"):** para busca em português brasileiro, use o **`candle-multilingual-e5-small`** (`--model-dir <dir do e5>`). O embedder padrão (`candle-minilm-l6-v2`) permanece o L6; o e5 fica disponível via `--model-dir`. A regra de escolha (fixada antes da medição) exige +0,10 mrr@10 em pt-pt e en-pt, no máximo −0,05 em en-en, e 4 consultas marcadas no top 3 (elas não são as da issue #56, como se pretendia). Medições da suíte (corpus 80 excertos, 56 consultas):
 
 | Modelo | pt-pt mrr@10 | en-pt mrr@10 | en-en mrr@10 | Tempo indexação | Pico RAM |
 |---|---:|---:|---:|---:|---:|
@@ -56,7 +56,9 @@ embeda e recupera localmente, offline, com pesos pinados e verificados; retrieve
 | candle-paraphrase-multilingual-minilm-l12-v2 (L12) | 0,7417 | 0,7142 | 0,7240 | 7,10 s | 1 191 MB |
 | **candle-multilingual-e5-small (e5)** | **0,8451** | **0,4500** | **0,8750** | **5,97 s** | **1 199 MB** |
 
-**Regra aplicada:** nenhum candidato passou. O e5 atinge +0,275 em pt-pt e +0,115 em en-pt (passa), mantém en-en (0,000 ≥ −0,05), mas falha q021 no rank 6 (top 3 exigido) — investigado na issue #60. O L12 falha en-en mrr (−0,151) e q001 (rank 4) e q021 (rank 5) fora do top 3. Como nenhum elegível existe, `escolhido: null`; o padrão L6 continua e a documentação recomenda o e5 para pt-BR.
+**Regra aplicada:** nenhum candidato passou. O e5 atinge +0,275 em pt-pt e +0,115 em en-pt (passa), mantém en-en (0,000 ≥ −0,05), mas falha q021 no rank 6 (top 3 exigido) — investigado na issue #60. O L12 falha en-en mrr (−0,151) e q001 (rank 4) e q021 (rank 5) fora do top 3. Como nenhum elegível existe, `escolhido: null`; o padrão L6 continua, e a recomendação do e5 para pt-BR é provisória.
+
+**Números da v1 em revisão (#88):** em `en-pt`, a suíte conta como erro achar a tradução do alvo. Contando a tradução como certa, o L6 vai a 0,731 e o e5 a 0,788, e o ganho do e5 cai para +0,057, abaixo do exigido. Em `pt-pt`, o e5 continua à frente, mas quase toda consulta repete palavras do alvo. Trate a recomendação do e5 como provisória até a suíte versão 2 ([desenho](docs/desenho/M5.3.md)).
 
 **Truncamento e pooling não verificados contra `modules.json` oficial:** o truncamento explícito (128 tokens L6/L12, 512 e5) e o mean-pooling L2 não foram conferidos contra a configuração oficial do `modules.json` do `sentence-transformers`. O operador deve validar antes de usar em produção.
 

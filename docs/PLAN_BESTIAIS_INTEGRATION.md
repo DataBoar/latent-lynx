@@ -47,7 +47,7 @@ O segundo consumidor real que a #80 procura já existe: é o Carrion Crow. A #80
 - **Carrion Crow** (`scripts/dev/`):
   - `ConvertTo-LynxJsonl.ps1:32-36` grava `excerpt`, `id` e `path`, com o caminho **absoluto** em `path`;
   - `Search-SimilarIncidents.ps1:32` não passa `--embedder` nem `--model-dir`: exit 1, e o script lança erro (`:33`). A chamada ao Lynx foi reproduzida;
-  - `:34` trata o envelope inteiro como se fosse a lista de hits e não confere a versão do contrato. É leitura de código, não foi executado.
+  - `:34` trata o envelope inteiro como se fosse a lista de hits e não confere a versão do contrato. Reproduzido em 2027-01-02: com o modelo informado, sai com exit 0 e resultado errado.
 - **Quirky Quati**: `inv.ps1:1951` emite `type="file"` e `relPath`; `inv.ps1:1433` emite `EXCERPT_OK`.
 - **Sweeping Squirrel**: `internal/sweep/lynx.go:3-7` é uma interface e avisa que o `kp-lynx-query` é outro domínio.
 - **Tidy Tortoise**: a tidy-tortoise#35 diz que o Tortoise só arquiva o recibo que o Robin empurra. `nim/tortoise.nim:61-66` só confere 64 caracteres hexadecimais.
@@ -59,7 +59,7 @@ O segundo consumidor real que a #80 procura já existe: é o Carrion Crow. A #80
 | Q1 | `kp-striker` sem `--embedder` nem `--model-dir` | KP | KP#545 |
 | Q2 | `kp-striker` manda `excerptStatus: "ok"` sem `type` | KP | KP#333 pede registro sem essas chaves; a KP#545 não cita o exit 2 |
 | Q3 | `kp-lynx-query` não tem como passar `--model-dir` | KP | falta na KP#545, que só pede conferir o arquivo |
-| Q4 | consulta do Crow sem embedder e sem ler `hits` | Crow | sem issue achada; a carrion-crow#88 trata do ciclo do corpus |
+| Q4 | consulta do Crow sem embedder e sem ler `hits` | Crow | carrion-crow#128; a carrion-crow#88 trata do ciclo do corpus |
 | Q5 | `path` único no índice: dois registros iguais se sobrescrevem | consumidor já; Lynx na M6.3 | KP#333, #20, #75 |
 | Q6 | premissa "o Lynx emite o digest do selo" | Lynx, revendo o escopo | #25, #43 |
 
@@ -71,7 +71,7 @@ Nenhuma destas falhas pede afrouxar o Lynx. Ele falha fechado como o README desc
 
 1. KP: Q1, Q2 e Q3 na mesma frente. Gate: teste com o binário real da v0.1.0 que falha antes e indexa depois.
 2. Crow: Q4. Gate: teste com o envelope `1.0.0` real e com uma versão desconhecida, que tem de ser recusada.
-3. Lynx: decidir a Pe/Pf (abaixo), porque muda a régua. A #83 foi decidida em 2027-01-01 (ADR-0012).
+3. Lynx: suíte v2 (Pe decidida; #88), porque muda a régua. A #83 foi decidida em 2027-01-01 (ADR-0012).
 
 Não depende da M6. Cada consumidor muda no próprio repositório.
 
@@ -90,7 +90,7 @@ O filtro da #75 vale antes ou durante o KNN. No `sqlite-vec` 0.1.9 fixado, o fil
 
 ### M7: qualidade e limites
 
-- Pré-requisito: resolver a Pe. A #60 e a recomendação do e5 partem da suíte v1, que o parecer do PR #61 contestou (B2 e B3).
+- Pré-requisito: a suíte v2 (#88). A #60 e a recomendação do e5 partem da suíte v1, que o parecer do PR #61 contestou (B2 e B3).
 - Medir latência, RAM e tamanho de corpus antes de publicar limites. Hoje o benchmark de CPU é um *smoke* de 3 textos.
 - Arrumar o rastreio: #78 e #81 estão abertas com o mesmo escopo, e a #79 já fechou. A #80 aponta para #78/#79; falta declarar a épica canônica.
 
@@ -126,11 +126,11 @@ Gate: dois fluxos reais verdes. Sem eles, registrar a limitação e não anuncia
 | Decisão | Situação | Recomendação |
 |---|---|---|
 | ADRs 0004, 0005, 0007 e 0008 | os quatro estão `Proposed`, e o código já os segue | ratificar ou apontar o que muda |
-| **Pe**: suíte v2 ou aceite escrito da v1 | em aberto no `docs/plano.md` | v2, a mesma recomendação do PM |
+| **Pe**: suíte v2 ou aceite escrito da v1 | v2, decidida em 2027-01-02 | desenho em `docs/desenho/M5.3.md` (#88) |
 | **Pf**: textos do corpus que citam o T14 | em aberto; suposição do PM é que saem | retirar na v2, sem editar a v1 congelada |
 | **#83**: política de `path` | decidida em 2027-01-01 (ADR-0012) | ver abaixo |
 | Escopo da #25 e da #43 | premissa contestada pela tidy-tortoise#35 | tirar o selo da M3 |
-| ADR-0013: contrato de contexto 2.0.0 | aceito em 2027-01-01 | falta o primeiro tokenizer-alvo (#74) |
+| ADR-0013: contrato de contexto 2.0.0 | aceito em 2027-01-01 | orçamento em bytes por ora; tokens esperam a TSP#61 (#74) |
 | KP#270: ligar o Lynx nos Stages 4 e 5 | opção B (adiar) decidida em 2026-10-10 | manter até o gatilho |
 
 **Sobre a #83.** A remediação sugerida rejeitaria consumidores reais. O Crow grava caminho absoluto, e o prefixo `hash:caminho` proposto na KP#333 usa `:`, fora da lista de caracteres sugerida. Recomendação: declarar `path` como identificador opaco, limitar o tamanho, recusar caracteres de controle e deixar para o consumidor a checagem antes de abrir arquivo. Recusar `..` ou caminho absoluto exige migrar o Crow antes.
